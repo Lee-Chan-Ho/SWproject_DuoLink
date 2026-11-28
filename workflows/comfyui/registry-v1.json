@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "status": "EXPERIMENTAL_NOT_FINAL_TEAM_STYLE",
+  "result_quality": "REVIEW_PENDING",
+  "model_lock_sha256": "74f96bfc2c68d05de86a529168acab6b229079c68e77ce0b0cd1f9cde0bd37be",
+  "allowed_nodes": [
+    "CLIPLoader",
+    "CLIPTextEncode",
+    "ConditioningZeroOut",
+    "EmptySD3LatentImage",
+    "ImageCompositeMasked",
+    "ImageScale",
+    "ImageToMask",
+    "InvertMask",
+    "JoinImageWithAlpha",
+    "KSampler",
+    "LoadBackgroundRemovalModel",
+    "LoadImage",
+    "ModelSamplingAuraFlow",
+    "RemoveBackground",
+    "SaveImage",
+    "UNETLoader",
+    "VAEDecode",
+    "VAEEncode",
+    "VAELoader"
+  ],
+  "appearance_profiles": {
+    "experimental-photoreal-v1": {
+      "status": "REVIEW_PENDING",
+      "source_run_id": "15a549def90b469db568b964b813d03e",
+      "rgba_sha256": "e477f683a4e3e5056ed8cd200ffa676a602071168d2639cb90f0f645ce0202f8",
+      "description": "Experimental fictional adult Korean woman, 832x1216 reference; final appearance unapproved"
+    }
+  },
+  "workflows": [
+    {
+      "workflow_id": "zimage-scene",
+      "version": "v1",
+      "path": "scene/zimage-scene-v1.json",
+      "sha256": "39489878c5fd69d2610a8e9b2e27685d9d4a64616268c73c6f2e27d0ff84f2fe",
+      "purposes": [
+        "BACKGROUND",
+        "EVENT"
+      ],
+      "parameter_bindings": {
+        "prompt": [
+          [
+            "4",
+            "text"
+          ]
+        ],
+        "seed": [
+          [
+            "8",
+            "seed"
+          ]
+        ]
+      },
+      "reference_bindings": {},
+      "appearance_profile": null
+    },
+    {
+      "workflow_id": "zimage-character",
+      "version": "v1",
+      "path": "character/zimage-portrait-birefnet-v1.json",
+      "sha256": "bdaf08ef83e8f4bddf8fedea9b371052098ac4c8e78f54cab7c3d58dbfb04bf5",
+      "purposes": [
+        "CHARACTER"
+      ],
+      "parameter_bindings": {
+        "prompt": [
+          [
+            "4",
+            "text"
+          ]
+        ],
+        "seed": [
+          [
+            "8",
+            "seed"
+          ]
+        ]
+      },
+      "reference_bindings": {},
+      "appearance_profile": "experimental-photoreal-v1"
+    },
+    {
+      "workflow_id": "zimage-variant",
+      "version": "v1",
+      "path": "character_variant/zimage-img2img-v1.json",
+      "sha256": "91723a1f995aabfdc95e51e233107a7dbc8b10140451574082b50e2b42c71260",
+      "purposes": [
+        "CHARACTER_VARIANT"
+      ],
+      "parameter_bindings": {
+        "prompt": [
+          [
+            "4",
+            "text"
+          ]
+        ],
+        "seed": [
+          [
+            "8",
+            "seed"
+          ]
+        ],
+        "denoise": [
+          [
+            "8",
+            "denoise"
+          ]
+        ]
+      },
+      "reference_bindings": {
+        "reference": "16"
+      },
+      "appearance_profile": "experimental-photoreal-v1"
+    },
+    {
+      "workflow_id": "birefnet-rgba",
+      "version": "v1",
+      "path": "postprocess/birefnet-rgba-v1.json",
+      "sha256": "323447a93fd334d949914a784aacc5a5632625e26ffe8a9d7fd915d7a4dd3081",
+      "purposes": [
+        "POSTPROCESS"
+      ],
+      "parameter_bindings": {},
+      "reference_bindings": {
+        "reference": "9"
+      },
+      "appearance_profile": null
+    },
+    {
+      "workflow_id": "layer-composite",
+      "version": "v1",
+      "path": "postprocess/layer-composite-v1.json",
+      "sha256": "a5e17893520020839783192cc2f631b91fd95046c304f2e10653ca9f6004eee0",
+      "purposes": [
+        "POSTPROCESS"
+      ],
+      "parameter_bindings": {},
+      "reference_bindings": {
+        "background": "1",
+        "character": "2"
+      },
+      "appearance_profile": null
+    }
+  ]
+}
