@@ -1,3 +1,4 @@
+import { BackendGameApi } from './backend';
 import { z } from 'zod';
 import { compositionSchema, identifier } from '../../types/scene';
 import { messagePageSchema, requestStatusSchema, snapshotSchema, turnRequestSchema } from '../../types/game';
@@ -122,13 +123,14 @@ export class HttpGameApi implements GameApi {
 }
 
 export function createGameApi(mode: string | undefined = import.meta.env.VITE_GAME_API_MODE, scopedStorage?: Storage): GameApi {
+  if (mode === 'backend') return new BackendGameApi();
   let storage: Storage | undefined;
   try { storage = scopedStorage ?? globalThis.localStorage; } catch { /* Saving failures are reported by the adapter. */ }
   let api: MockGameApi | HttpGameApi;
   if (mode === 'mock') api = new MockGameApi(550, undefined, 'mock', storage ? new BrowserSessionArchive('mock', storage) : undefined);
   else if (mode === 'ollama') api = new OllamaGameApi(fetch, 1000, storage ? new BrowserSessionArchive('ollama', storage) : undefined);
   else if (mode === undefined || mode === 'http') api = new HttpGameApi(fetch, undefined, storage ? new BrowserSessionReference(storage) : undefined);
-  else throw new Error('VITE_GAME_API_MODE must be http, mock or ollama');
+  else throw new Error('VITE_GAME_API_MODE must be backend, http, mock or ollama');
   if (!storage && typeof document !== 'undefined') api.saveNotice = '브라우저 저장 공간을 사용할 수 없어 이번 대화는 새로고침 후 복원할 수 없습니다.';
   return api;
 }

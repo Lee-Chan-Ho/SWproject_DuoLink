@@ -58,11 +58,11 @@ export class GameStore {
     this.refreshSavedReference();
   };
   setDraft = (draft: string) => {
-    if (this.state.pending || this.state.phase === 'conflict' || draft.length > 4000) return;
+    if (this.api.mode === 'backend' && this.state.snapshot?.backend?.story.ending_id || this.state.pending || this.state.phase === 'conflict' || draft.length > 4000) return;
     this.set({ draft, ...(this.state.phase === 'failed' ? { phase: 'idle' as const, notice: null } : {}) });
   };
 
-  start = async (scenarioId = 'scenario_demo') => {
+  start = async (scenarioId = this.api.mode === 'backend' ? 'director_demo' : 'scenario_demo') => {
     if (this.state.snapshot || ['creating', 'resuming'].includes(this.state.phase)) return;
     this.creation ??= { requestId: this.id(), scenarioId };
     const creation = this.creation;
@@ -77,7 +77,12 @@ export class GameStore {
       this.refreshSavedReference();
       this.creation = null;
     } catch {
-      if (this.current(epoch, operation)) this.set({ phase: 'failed', notice: '새 게임의 시작을 확인하지 못했어요. 같은 요청으로 다시 확인할 수 있습니다.' });
+      if (this.current(epoch, operation)) {
+        if (this.api.mode === 'backend') this.creation = null;
+        this.set({ phase: 'failed', notice: this.api.mode === 'backend'
+          ? '새 게임 생성 응답을 확인하지 못했어요. 자동 재전송하지 않습니다. 다시 시작하면 별도 세션이 생길 수 있으며, 토큰을 받지 못한 세션은 복구할 수 없습니다.'
+          : '새 게임의 시작을 확인하지 못했어요. 같은 요청으로 다시 확인할 수 있습니다.' });
+      }
     }
   };
 
@@ -93,10 +98,10 @@ export class GameStore {
       if (snapshot.session_id !== sessionId) throw new GameApiError('CONTRACT_MISMATCH', '', false);
       const savedPending = this.api.pendingRequest?.(sessionId);
       const request = savedPending ? turnRequestSchema.parse(savedPending) : null;
-      if (request && request.expected_state_version !== snapshot.state_version) throw new GameApiError('CONTRACT_MISMATCH', '', false);
+      if (request && (this.api.mode === 'backend' ? request.expected_state_version > snapshot.state_version : request.expected_state_version !== snapshot.state_version)) throw new GameApiError('CONTRACT_MISMATCH', '', false);
       this.api.selectSession?.(sessionId);
       this.set({ snapshot, messages: mergeMessages([], snapshot.messages), phase: request ? 'uncertain' : 'idle',
-        pending: request ? { sessionId, request, mayReplay: false } : null, draft: request?.message ?? '', resumeState: 'available',
+        pending: request ? { sessionId, request, mayReplay: this.api.mode === 'backend' } : null, draft: request?.message ?? '', resumeState: 'available',
         notice: request ? '이전 요청의 처리 결과를 확인해야 합니다. 보관된 입력은 자동으로 재전송하지 않습니다.' : null });
     } catch (error) {
       if (!this.current(epoch, operation)) return;
@@ -112,7 +117,7 @@ export class GameStore {
 
   applyPresentationPatch = (patch: ElementPatch) => {
     const snapshot = this.state.snapshot;
-    if (!snapshot) return false;
+    if (!snapshot || this.api.mode === 'backend') return false;
     const composition = this.presentation.patch(patch);
     if (!composition) return false;
     this.api.savePresentation?.(snapshot.session_id, composition);
@@ -120,7 +125,7 @@ export class GameStore {
   };
   refreshPresentation = async () => {
     const snapshot = this.state.snapshot, epoch = this.epoch;
-    if (!snapshot) return;
+    if (!snapshot || this.api.mode === 'backend') return;
     const composition = await this.api.presentation(snapshot.session_id, snapshot.context_id, snapshot.composition.composition_revision);
     if (!composition || epoch !== this.epoch || this.state.snapshot?.context_id !== snapshot.context_id
       || this.state.snapshot.session_id !== snapshot.session_id || this.state.snapshot.state_version !== snapshot.state_version) return;
@@ -130,7 +135,7 @@ export class GameStore {
 
   submit = async () => {
     const { snapshot, draft, pending, phase } = this.state;
-    if (!snapshot || pending || !['idle', 'failed'].includes(phase) || !draft.trim()) return;
+    if (!snapshot || this.api.mode === 'backend' && snapshot.backend?.story.ending_id || pending || !['idle', 'failed'].includes(phase) || !draft.trim()) return;
     const request = turnRequestSchema.parse({ request_id: this.id(), expected_state_version: snapshot.state_version, message: draft });
     this.pollCount = 0;
     this.set({ pending: { sessionId: snapshot.session_id, request, mayReplay: false } });
@@ -172,6 +177,18 @@ export class GameStore {
     }
     const snapshot = snapshotSchema.parse(result.result);
     const current = this.state.snapshot;
+    if (this.api.mode === 'backend') {
+      const receipt = snapshot.backend_receipt;
+      if (!current || !snapshot.backend || !receipt || snapshot.session_id !== pending.sessionId
+        || current.session_id !== pending.sessionId || snapshot.request_id !== pending.request.request_id
+        || receipt.turn_id !== pending.request.request_id || receipt.state_version !== pending.request.expected_state_version + 1
+        || receipt.messages[0].content !== pending.request.message.trim() || snapshot.state_version < receipt.state_version)
+        throw new GameApiError('CONTRACT_MISMATCH', '', false);
+      const messages = mergeMessages(this.state.messages, snapshot.messages);
+      this.set({ phase: 'idle', snapshot: snapshot.state_version >= current.state_version ? snapshot : current,
+        messages, pending: null, draft: '', notice: null });
+      return;
+    }
     if (!current || snapshot.session_id !== pending.sessionId || snapshot.request_id !== pending.request.request_id
       || current.session_id !== pending.sessionId || current.state_version !== pending.request.expected_state_version
       || snapshot.state_version <= current.state_version || snapshot.context_id === current.context_id)
@@ -182,6 +199,7 @@ export class GameStore {
 
   private failure(error: unknown) {
     this.clearTimer();
+    if (this.api.mode === 'backend') { this.backendFailure(error); return; }
     if (error instanceof GameApiError && error.code === 'STATE_CONFLICT') {
       this.set({ phase: 'conflict', pending: null, notice: '게임 상태가 바뀌었어요. 최신 상태를 확인한 뒤 입력을 다시 전송해 주세요.' });
     } else if (error instanceof GameApiError && (error.code === 'CSRF_TOKEN_REQUIRED'
@@ -192,6 +210,37 @@ export class GameStore {
     }
   }
 
+  private backendFailure(error: unknown) {
+    const code = error instanceof GameApiError ? error.code : '';
+    const definitive = ['AUTH_REQUIRED', 'SESSION_NOT_FOUND', 'SESSION_TOKEN_MISSING', 'WORLD_NOT_FOUND',
+      'STATE_CONFLICT', 'REQUEST_CONFLICT', 'SESSION_ENDED', 'SCENARIO_UNAVAILABLE', 'VALIDATION_ERROR',
+      'STORY_CONTEXT_TOO_LARGE', 'PENDING_SAVE_FAILED'];
+    const notices: Record<string, string> = {
+      AUTH_REQUIRED: '세션 인증이 필요합니다. 입력은 보관됩니다.',
+      SESSION_NOT_FOUND: '세션이나 토큰을 확인할 수 없어요. 입력은 보관됩니다.',
+      SESSION_TOKEN_MISSING: '저장된 세션 토큰이 없거나 손상됐어요. 입력은 보관됩니다.',
+      WORLD_NOT_FOUND: '등록된 시나리오를 찾지 못했어요.',
+      STATE_CONFLICT: '서버 상태가 바뀌었어요. 최신 상태를 확인하고 보관된 입력을 검토한 뒤 전송해 주세요.',
+      REQUEST_CONFLICT: '동일 요청 ID의 내용이 서버 기록과 다릅니다. 입력을 확인해 주세요.',
+      SESSION_ENDED: '종료된 이야기입니다. 최신 상태에서 엔딩과 기록을 확인해 주세요.',
+      SCENARIO_UNAVAILABLE: '이 세션의 시나리오를 사용할 수 없어요. 입력은 보관됩니다.',
+      VALIDATION_ERROR: '입력 규격을 확인해 주세요. 게임 상태는 진행시키지 않습니다.',
+      STORY_CONTEXT_TOO_LARGE: '대화가 모델 입력 한도를 넘었습니다. 입력은 보관됩니다.',
+      STORY_AI_INVALID_RESPONSE: 'AI 응답 형식을 확인하지 못했어요. 원래 요청을 보관 중입니다.',
+      STORY_AI_UNAVAILABLE: 'AI에 연결하지 못했어요. 원래 요청을 보관 중입니다.',
+      DATABASE_ERROR: '저장 결과를 확인하지 못했어요. 원래 요청을 보관 중입니다.',
+      PENDING_SAVE_FAILED: '미확정 요청을 저장하지 못해 전송하지 않았어요. 입력은 보관됩니다.',
+    };
+    const pending = this.state.pending;
+    if (definitive.includes(code)) {
+      if (pending) this.api.discardPending?.(pending.sessionId, pending.request);
+      this.set({ phase: ['STATE_CONFLICT', 'SESSION_ENDED'].includes(code) ? 'conflict' : 'failed', pending: null,
+        notice: notices[code] });
+      if (code === 'SESSION_ENDED') void this.refreshSession();
+    } else this.set({ phase: 'uncertain', pending: pending ? { ...pending, mayReplay: true } : null,
+      notice: notices[code] ?? '응답을 확인하지 못했어요. 원래 요청을 보관 중이며 자동 재전송하지 않습니다.' });
+  }
+
   checkResult = async () => {
     const pending = this.state.pending;
     if (!pending || !['pending', 'uncertain'].includes(this.state.phase)) return;
@@ -199,6 +248,16 @@ export class GameStore {
     const epoch = this.epoch, operation = ++this.operation;
     this.set({ phase: 'checking', notice: null });
     try {
+      if (this.api.mode === 'backend') {
+        const snapshot = snapshotSchema.parse(await this.api.resumeSession(pending.sessionId));
+        if (!this.current(epoch, operation)) return;
+        const current = this.state.snapshot;
+        if (!current || snapshot.session_id !== pending.sessionId) throw new GameApiError('CONTRACT_MISMATCH', '', false);
+        this.set({ snapshot: snapshot.state_version >= current.state_version ? snapshot : current,
+          messages: mergeMessages(this.state.messages, snapshot.messages), phase: 'uncertain', pending: { ...pending, mayReplay: true },
+          notice: '최신 상태와 기록을 확인했어요. 버전 증가만으로 요청 성공을 확정하지 않습니다. 동일 요청 다시 확인으로 원래 POST 결과를 확인해 주세요.' });
+        return;
+      }
       const result = await this.api.requestStatus(pending.sessionId, pending.request.request_id);
       if (this.current(epoch, operation)) this.consume(result, pending);
     } catch (error) {

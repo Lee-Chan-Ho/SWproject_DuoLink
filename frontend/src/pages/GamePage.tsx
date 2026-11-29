@@ -1,3 +1,4 @@
+import { BackendGamePage } from './BackendGamePage';
 import { useState, useSyncExternalStore } from 'react';
 import type { GameApi } from '../services/game/api';
 import { GameStore } from '../state/gameStore';
@@ -13,7 +14,7 @@ import type { SceneMediaSource } from '../services/media/sceneMedia';
 import { useSceneMedia } from '../services/media/useSceneMedia';
 import { useVoiceProfile } from '../services/voice/useVoiceProfile';
 
-export function GamePage({ store, mode, voiceStorage, media, voiceProfileKey = 'guest' }: { store: GameStore; mode: GameApi['mode']; voiceStorage?: Storage; media?: SceneMediaSource; voiceProfileKey?: string }) {
+function LegacyGamePage({ store, mode, voiceStorage, media, voiceProfileKey = 'guest' }: { store: GameStore; mode: GameApi['mode']; voiceStorage?: Storage; media?: SceneMediaSource; voiceProfileKey?: string }) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [logSession, setLogSession] = useState<string | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -83,4 +84,8 @@ export function GamePage({ store, mode, voiceStorage, media, voiceProfileKey = '
     {voiceOpen && <VoiceSettings preferences={voice.preferences} controller={voice.controller} profile={profile} onClose={() => setVoiceOpen(false)} />}
     <footer>{mode === 'ollama' ? 'Ollama가 실제로 답합니다. 진행·장면은 테스트용이며, 마지막 대화는 이 브라우저에 저장됩니다.' : mode === 'mock' ? '테스트 대사·임시 장면을 사용하며, 마지막 대화는 이 브라우저에 저장됩니다.' : 'DUOLINK · YOUR WORDS, OUR STORY'}</footer>
   </div>;
+}
+
+export function GamePage(props: Parameters<typeof LegacyGamePage>[0]) {
+  return props.mode === 'backend' ? <BackendGamePage store={props.store} /> : <LegacyGamePage {...props} />;
 }
