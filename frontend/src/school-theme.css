@@ -1,0 +1,118 @@
+/* Applied only after scene entry. The welcome screen keeps the original cinematic UI. */
+.app-shell[data-scene-theme] {
+  color-scheme: light;
+  color: #293b32;
+  background: #f4f6ef;
+  --bg: #f4f6ef;
+  --panel: rgba(255, 255, 250, .68);
+  --line: rgba(59, 85, 65, .16);
+  --muted: #62756a;
+  --accent: #477457;
+  --button: #426c51;
+}
+.app-shell[data-scene-theme] { background: radial-gradient(ellipse at 2% 5%, #e1ecdc99, transparent 45%), linear-gradient(140deg, #f9faf3, #eff4ec); }
+.app-shell[data-scene-theme] .wordmark { color: #294332; }
+.app-shell[data-scene-theme] .brand-name small, .app-shell[data-scene-theme] .header-edition { color: #6b7d70; }
+.app-shell[data-scene-theme] .brand-symbol i { border-color: #76917a; }
+.app-shell[data-scene-theme] .brand-symbol i+i { border-color: #a7858c; }
+.app-shell[data-scene-theme] .mock-badge { color: #526b59; border-color: #64876c33; background: #ffffff80; }
+.app-shell[data-scene-theme] .text-button { color: #4d6957; }
+.app-shell[data-scene-theme] .eyebrow { color: #537b60; }
+.app-shell[data-scene-theme] .eyebrow>span { background: #76977b; }
+.app-shell[data-scene-theme] .welcome { margin-top: 12px; gap: 5%; }
+.app-shell[data-scene-theme] .welcome-copy { padding-top: 25px; padding-bottom: 25px; }
+.app-shell[data-scene-theme] .welcome h1 { color: #273f31; font-weight: 550; }
+.app-shell[data-scene-theme] .welcome h1 em { color: #6f9270; }
+.app-shell[data-scene-theme] .intro { color: #5b6e60; }
+.app-shell[data-scene-theme] .primary-button, .app-shell[data-scene-theme] .send-button { background: #426c51; border-color: #426c51; color: #fffef8; box-shadow: 0 6px 18px #36583b14; }
+.app-shell[data-scene-theme] .primary-button { border-radius: 7px; }
+.app-shell[data-scene-theme] .welcome-actions { margin-top: 28px; }
+.app-shell[data-scene-theme] .welcome-note { color: #657969; margin-top: 26px; }
+.app-shell[data-scene-theme] .welcome-note i { background: #9b7c86; }
+.app-shell[data-scene-theme] .welcome-art { border-color: #65836b29; background: #e4ecde; border-radius: 12px; box-shadow: 0 18px 55px #405d3810; }
+.app-shell[data-scene-theme] .cover-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 54% center; }
+.app-shell[data-scene-theme] .cover-shade { background: linear-gradient(180deg, #f9fcf13b, transparent 40%, #f5f8efc9 82%, #f5f8eff5); }
+.app-shell[data-scene-theme] .cover-topline, .app-shell[data-scene-theme] .cover-bottomline { color: #405b45; }
+.app-shell[data-scene-theme] .cover-topline>span:last-child, .app-shell[data-scene-theme] .cover-bottomline>span:last-child { color: #57775d; }
+.app-shell[data-scene-theme] .cover-topline { background: #fffff865; border: 1px solid #ffffff66; padding: 9px 12px; border-radius: 4px; backdrop-filter: blur(12px); }
+.app-shell[data-scene-theme] .cover-copy p { color: #294332; }
+.app-shell[data-scene-theme] .cover-kicker { color: #527459; }
+.app-shell[data-scene-theme] .cover-meta { color: #586e5c; }
+.app-shell[data-scene-theme] .cover-bottomline { border-color: #5d7b6233; }
+.app-shell[data-scene-theme] .setting-previews { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.app-shell[data-scene-theme] .setting-preview { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border: 1px solid #6d866c2e; background: #ffffff65; border-radius: 7px; }
+.app-shell[data-scene-theme] .setting-preview.is-current { border-color: #7c9f7e88; background: #eaf2e5a8; }
+.app-shell[data-scene-theme] .setting-preview img { width: 55px; height: 48px; border-radius: 4px; object-fit: cover; }
+.app-shell[data-scene-theme] .setting-preview strong { display: block; font-size: 12px; font-weight: 550; color: #36543d; }
+.app-shell[data-scene-theme] .setting-preview span { display: block; margin-top: 5px; font-size: 10px; color: #697d6d; }
+.app-shell[data-scene-theme]>footer { color: #66796b; }
+.app-shell[data-scene-theme] .is-welcome>footer { border-color: #6b856a15; }
+.app-shell[data-scene-theme] .resume-help { color: #657b6b; }
+.app-shell[data-scene-theme] .scene-stage { border-color: #71916d30; background: #e3eddf; border-radius: 8px; }
+.app-shell[data-scene-theme] .layered-viewport { background: #e2ebdd; }
+.app-shell[data-scene-theme] .stage-shade { background: linear-gradient(180deg, #f4f8eb22, transparent 28%, #eff4e91a); }
+.app-shell[data-scene-theme] .scene-neutral { background: radial-gradient(ellipse at 75% 15%, #dce9cb, transparent 65%), linear-gradient(135deg, #edf4e2, #d5e4d1); }
+.app-shell[data-scene-theme] .scene-heading { color: #344d3a; padding: 8px 12px; top: 19px; left: 22px; background: #fffff4bc; border: 1px solid #ffffff99; border-radius: 5px; backdrop-filter: blur(12px); }
+.app-shell[data-scene-theme] .scene-dot { background: #6a976b; }
+.app-shell[data-scene-theme] .scene-label { color: #617b66; border-color: #657d6340; }
+.app-shell[data-scene-theme] .icon-button { border-color: #ffffffb3; border-radius: 5px; background: #fffff3b8; color: #3e5c45; box-shadow: 0 3px 12px #4b674715; }
+.app-shell[data-scene-theme] .scene-media-status, .app-shell[data-scene-theme] .layer-media-status { color: #49614c; background: #fcfff0cf; border-color: #7b9a6b33; }
+.app-shell[data-scene-theme] .scene-media-status span { color: #647c50; }
+.app-shell[data-scene-theme] .conversation { background: linear-gradient(145deg, #ffffff24, #ffffff00 65%), var(--panel); border-color: #ffffffe0; border-radius: 9px; box-shadow: inset 0 1px 0 #ffffffc4, 0 12px 50px #33472b20; }
+.app-shell[data-scene-theme] .conversation-status { color: #526c58; }
+.app-shell[data-scene-theme] .dialogue-card { scrollbar-color: #8fa78a #ffffff24; }
+.app-shell[data-scene-theme] .message p { color: #2c3f32; }
+.app-shell[data-scene-theme] .speaker { color: #925c70; }
+.app-shell[data-scene-theme] .message-player .speaker { color: #567561; }
+.app-shell[data-scene-theme] .message-player p { color: #526558; }
+.app-shell[data-scene-theme] .chat-form label { color: #4e6856; }
+.app-shell[data-scene-theme] .input-row textarea { background: #ffffff45; border-color: #6f8d6c66; border-radius: 5px; color: #293f30; }
+.app-shell[data-scene-theme] .input-row textarea::placeholder { color: #677d6b; }
+.app-shell[data-scene-theme] .input-row textarea:focus-visible { border-color: #568060; box-shadow: 0 0 0 2px #56806022; }
+.app-shell[data-scene-theme] .input-row textarea[readonly] { background: #f4f7e85c; color: #59705d; }
+.app-shell[data-scene-theme] .input-help { color: #5b725f; }
+.app-shell[data-scene-theme] .pending-label { color: #6c7251; }
+.app-shell[data-scene-theme] .notice { background: #fff0dfba; border-color: #af865d55; color: #795137; }
+.app-shell[data-scene-theme] .secondary-button { color: #44654c; border-color: #6a8c6b66; background: #eef5e9a6; }
+.app-shell[data-scene-theme] .scene-caption { color: #425b49; background: #fffff080; padding: 4px 8px; border-radius: 3px; }
+.app-shell[data-scene-theme] .scene-caption span { color: #7c6270; }
+.app-shell[data-scene-theme] .log-dialog { color: #2c4032; border-color: #ffffffdd; background: linear-gradient(145deg, #ffffff20, #ffffff00 65%), #f9fcf2bd; box-shadow: inset 0 1px 0 #ffffff, 0 25px 90px #2e452e33; border-radius: 10px; }
+.app-shell[data-scene-theme] .log-dialog::backdrop { background: #38513c33; }
+.app-shell[data-scene-theme] .log-close { color: #46634f; background: #ffffff70; border-color: #6c8e6b44; }
+.app-shell[data-scene-theme] .log-description, .app-shell[data-scene-theme] .log-footer { color: #546e5b; border-color: #6c876c2b; }
+.app-shell[data-scene-theme] .log-boundary { color: #5e7965; }
+.app-shell[data-scene-theme] .log-message { border-color: #5c7c6024; }
+.app-shell[data-scene-theme] .log-message p { color: #2d4233; }
+.app-shell[data-scene-theme] .log-player p, .app-shell[data-scene-theme] .log-player .speaker { color: #52715d; }
+.app-shell[data-scene-theme] .save-notice { color: #835c35; }
+.app-shell[data-scene-theme] .voice-dialog { color: #2b4031; background: #f8fbf0eb; border-color: #ffffffc9; border-radius: 10px; box-shadow: 0 20px 90px #3548333b; }
+.app-shell[data-scene-theme] .voice-dialog::backdrop { background: #35543c40; }
+.app-shell[data-scene-theme] .voice-dialog p { color: #526c5a; }
+.app-shell[data-scene-theme] .voice-switches label { border-color: #5c805b26; }
+.app-shell[data-scene-theme] .voice-switches input { accent-color: #507859; }
+.app-shell[data-scene-theme] .voice-switches input:focus-visible { outline-color: #5c825e; }
+.app-shell[data-scene-theme] .voice-dialog .voice-description, .app-shell[data-scene-theme] .voice-inline-notice { color: #5b745f; }
+.app-shell[data-scene-theme] .recovery-panel { color: #2d4233; background: #f9fcf0eb; border-color: #8ba28355; box-shadow: 0 20px 70px #49633a12; }
+.app-shell[data-scene-theme] .recovery-panel h1 { color: #2d4333; }
+.app-shell[data-scene-theme] .recovery-panel p, .app-shell[data-scene-theme] .recovery-panel .recovery-hint { color: #586f5c; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app-shell[data-scene-theme] .conversation, .app-shell[data-scene-theme] .log-dialog { background: #f8fbf0ed; }
+}
+@media(prefers-reduced-transparency:reduce) {
+  .app-shell[data-scene-theme] .conversation, .app-shell[data-scene-theme] .log-dialog { background: #f8fbf0f5; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media(max-width:760px) {
+  .app-shell[data-scene-theme] .scene-heading { left: 17px; top: 18px; }
+  .app-shell[data-scene-theme] .setting-previews { gap: 8px; }
+  .app-shell[data-scene-theme] .setting-preview { flex: 1; min-width: 140px; }
+  .app-shell[data-scene-theme] .cover-copy { bottom: 80px; }
+}
+
+.app-shell[data-scene-theme="office"] { --panel: rgba(249, 252, 255, .72); --accent: #526f89; --button: #526f89; background: linear-gradient(145deg, #f4f6f8, #e7eef3); color: #304455; }
+.app-shell[data-scene-theme="office"] .conversation, .app-shell[data-scene-theme="office"] .log-dialog { background: #f8fbffc4; }
+.app-shell[data-scene-theme="office"] .primary-button, .app-shell[data-scene-theme="office"] .send-button { background: #526f89; border-color: #526f89; }
+.app-shell[data-scene-theme] .clone-chat-control { color: #42634c; }
+.app-shell[data-scene-theme] .clone-chat-control input { accent-color: #507859; }
+.app-shell[data-scene-theme] .clone-chat-control input { border-color: #6c8e6b99; background: #8d9f90; }.app-shell[data-scene-theme] .clone-chat-control input:checked { background: #507859; }
+.app-shell[data-scene-theme] .voice-dialog .voice-engine-note { color: #665537; background: #f4ebd985; border-color: #9b855b66; }
+.app-shell[data-scene-theme] .voice-profile-settings { border-color: #5c805b44; }

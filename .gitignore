@@ -21,11 +21,9 @@ htmlcov/
 *.sqlite3-wal
 *.sqlite3-shm
 backend/data/
-
 # Frontend build
 node_modules/
 dist/
-
 # AI model files and generated/private assets
 *.gguf
 *.safetensors
@@ -33,12 +31,10 @@ dist/
 assets/generated/
 assets/recordings/
 backend/generated/
-
 # Local tooling
 *.log
 .DS_Store
 Thumbs.db
-
 # Additional local caches and test/build output
 .mypy_cache/
 .ruff_cache/
@@ -49,7 +45,6 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
-
 # Runtime data and local credentials (keep .env.example above)
 .local/
 .secrets/
@@ -68,7 +63,6 @@ credentials.json
 *.key
 *.p12
 *.pfx
-
 # Private inputs and recordings; public development images remain eligible
 assets/private/
 assets/uploads/
@@ -81,7 +75,6 @@ voice-samples/
 *.m4a
 *.flac
 *.aac
-
 # Additional model weights and process artifacts
 *.pt
 *.pth
@@ -90,7 +83,19 @@ voice-samples/
 pytorch_model*.bin
 *.pid
 *.tmp
-
 # Local integration/release reports contain machine and backup paths
 docs/STAGE91A_INTEGRATION_PREP_REPORT.md
 docs/STAGE91B_BACKEND_RELEASE_REPORT.md
+*.pyc
+!.env.*.example
+# Actual credentials and personal runtime data
+# Model weights are installed separately; model names/hashes and recipes belong in Git.
+# Generated test/build reports
+
+#! Local product integration artifacts (never source payload)
+runtime/
+.local/
+*.pid
+*.tmp
+docs/STAGE9*.md
+docs/STAGE8*_REPORT.md

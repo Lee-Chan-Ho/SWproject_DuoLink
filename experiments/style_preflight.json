@@ -1,0 +1,82 @@
+{
+  "experiment": "duolink-zimage-preflight-v1",
+  "status": "PREFLIGHT_NOT_FINAL_STYLE_RANKING",
+  "model": {
+    "family": "Z-Image-Turbo",
+    "unet": "z_image_turbo_bf16.safetensors",
+    "clip": "qwen_3_4b.safetensors",
+    "vae": "ae.safetensors"
+  },
+  "cases": [
+    {
+      "id": "smoke_photoreal_character",
+      "style_candidate": "photoreal",
+      "subject": "character",
+      "resolution_profile": "512 smoke only",
+      "width": 512,
+      "height": 512,
+      "seed": 20261125,
+      "prompt": "Photorealistic photography, realistic anatomy and materials, natural detail, cinematic soft lighting. A fictional adult Korean woman aged 24, shoulder-length dark brown hair, brown eyes, ivory cardigan over a navy blouse, modest dark trousers, calm friendly expression, standing upright, full body, both hands visible, centered, plain light gray studio background, soft even lighting, no text, no watermark."
+    },
+    {
+      "id": "anime_2d_background",
+      "style_candidate": "anime_2d",
+      "subject": "background",
+      "resolution_profile": "same-model common-by-subject",
+      "width": 1024,
+      "height": 576,
+      "seed": 20261125,
+      "prompt": "2D anime illustration, clean line art, cel shading, polished visual novel artwork. A quiet contemporary university courtyard in South Korea, afternoon daylight, trees, a bench, modern campus architecture, empty scene with no people, clear central space for a character, consistent soft lighting, no text, no interface, no watermark."
+    },
+    {
+      "id": "anime_2d_character",
+      "style_candidate": "anime_2d",
+      "subject": "character",
+      "resolution_profile": "same-model common-by-subject",
+      "width": 1024,
+      "height": 1024,
+      "seed": 20261125,
+      "prompt": "2D anime illustration, clean line art, cel shading, polished visual novel artwork. A fictional adult Korean woman aged 24, shoulder-length dark brown hair, brown eyes, ivory cardigan over a navy blouse, modest dark trousers, calm friendly expression, standing upright, full body, both hands visible, centered, plain light gray studio background, soft even lighting, no text, no watermark."
+    },
+    {
+      "id": "animation_3d_background",
+      "style_candidate": "animation_3d",
+      "subject": "background",
+      "resolution_profile": "same-model common-by-subject",
+      "width": 1024,
+      "height": 576,
+      "seed": 20261125,
+      "prompt": "Stylized 3D animated film render, expressive character design, softly modeled forms, cinematic materials. A quiet contemporary university courtyard in South Korea, afternoon daylight, trees, a bench, modern campus architecture, empty scene with no people, clear central space for a character, consistent soft lighting, no text, no interface, no watermark."
+    },
+    {
+      "id": "animation_3d_character",
+      "style_candidate": "animation_3d",
+      "subject": "character",
+      "resolution_profile": "same-model common-by-subject",
+      "width": 1024,
+      "height": 1024,
+      "seed": 20261125,
+      "prompt": "Stylized 3D animated film render, expressive character design, softly modeled forms, cinematic materials. A fictional adult Korean woman aged 24, shoulder-length dark brown hair, brown eyes, ivory cardigan over a navy blouse, modest dark trousers, calm friendly expression, standing upright, full body, both hands visible, centered, plain light gray studio background, soft even lighting, no text, no watermark."
+    },
+    {
+      "id": "photoreal_background",
+      "style_candidate": "photoreal",
+      "subject": "background",
+      "resolution_profile": "same-model common-by-subject",
+      "width": 1024,
+      "height": 576,
+      "seed": 20261125,
+      "prompt": "Photorealistic photography, realistic anatomy and materials, natural detail, cinematic soft lighting. A quiet contemporary university courtyard in South Korea, afternoon daylight, trees, a bench, modern campus architecture, empty scene with no people, clear central space for a character, consistent soft lighting, no text, no interface, no watermark."
+    },
+    {
+      "id": "photoreal_character",
+      "style_candidate": "photoreal",
+      "subject": "character",
+      "resolution_profile": "same-model common-by-subject",
+      "width": 1024,
+      "height": 1024,
+      "seed": 20261125,
+      "prompt": "Photorealistic photography, realistic anatomy and materials, natural detail, cinematic soft lighting. A fictional adult Korean woman aged 24, shoulder-length dark brown hair, brown eyes, ivory cardigan over a navy blouse, modest dark trousers, calm friendly expression, standing upright, full body, both hands visible, centered, plain light gray studio background, soft even lighting, no text, no watermark."
+    }
+  ]
+}

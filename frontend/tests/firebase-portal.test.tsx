@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import type { User } from 'firebase/auth';
+import { FirebasePortal } from '../src/FirebasePortal';
+import { firebaseLogout, loadFirebaseSession } from '../src/services/firebaseAuth';
+import { useGameVoice } from '../src/services/voice/useGameVoice';
+import { accountStorage } from '../src/services/mockAuth';
+import { VoicePreferencesStore } from '../src/state/voicePreferences';
+import { GameStore } from '../src/state/gameStore';
+import { MockGameApi } from '../src/services/game/mock';
+
+const identity = vi.hoisted(() => ({ user: null as User | null, observer: null as ((user: User | null) => void) | null }));
+vi.mock('firebase/auth', () => ({ onIdTokenChanged: (_auth: unknown, observer: (user: User | null) => void) => { identity.observer = observer; observer(identity.user); return () => {}; } }));
+vi.mock('../src/services/firebaseAuth', () => ({
+  firebaseAuth: () => ({ currentUser: identity.user }), firebaseLogin: vi.fn(), firebaseLogout: vi.fn(), firebaseMessage: () => '연결 실패',
+  loadFirebaseSession: vi.fn(async (user: User) => ({ uid: user.uid, role: 'USER', expires_at: Date.now() / 1000 + 3600 })),
+  firebaseRequest: vi.fn(), firebaseImage: vi.fn(), FirebaseReviewApi: class { async connect() {} async list() { return []; } },
+}));
+const user = (uid: string) => ({ uid, email: uid + '@example.invalid' }) as User;
+beforeEach(() => { localStorage.clear(); identity.user = user('first'); history.replaceState(null, '', '/game'); vi.mocked(loadFirebaseSession).mockClear(); vi.mocked(firebaseLogout).mockClear(); });
+afterEach(() => { cleanup(); localStorage.clear(); });
+
+it('preserves the active game and unsent draft through successful focus revalidation', async () => {
+  render(<FirebasePortal />);
+  fireEvent.click(await screen.findByRole('button', { name: /새로운 이야기 시작/ }));
+  const input = await screen.findByLabelText<HTMLTextAreaElement>('당신의 대사');
+  fireEvent.change(input, { target: { value: '작성 중인 대사' } });
+  await act(async () => { window.dispatchEvent(new Event('focus')); });
+  expect(loadFirebaseSession).toHaveBeenCalledTimes(2);
+  expect(screen.getByLabelText<HTMLTextAreaElement>('당신의 대사').value).toBe('작성 중인 대사');
+});
+
+it('returns from review to the previous account page while keeping the Firebase login', async () => {
+  vi.mocked(loadFirebaseSession).mockResolvedValueOnce({ uid: 'first', role: 'REVIEWER', expires_at: Date.now() / 1000 + 3600 });
+  history.replaceState(null, '', '/account'); render(<FirebasePortal />);
+  await screen.findByRole('heading', { name: '내 계정', level: 1 });
+  fireEvent.click(screen.getByRole('link', { name: '품질 검토' }));
+  fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }));
+  expect(await screen.findByRole('heading', { name: '내 계정', level: 1 })).toBeTruthy();
+  expect(window.location.pathname).toBe('/account'); expect(firebaseLogout).not.toHaveBeenCalled();
+});
+
+it('returns direct review visits to the administrator home without signing out', async () => {
+  vi.mocked(loadFirebaseSession).mockResolvedValueOnce({ uid: 'first', role: 'ADMIN', expires_at: Date.now() / 1000 + 3600 });
+  history.replaceState(null, '', '/review'); render(<FirebasePortal />);
+  fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }));
+  expect(await screen.findByRole('heading', { name: '관리자 자산 조회' })).toBeTruthy();
+  expect(window.location.pathname).toBe('/admin'); expect(firebaseLogout).not.toHaveBeenCalled();
+});
+
+it('replaces the runtime on account change without carrying the previous draft or archive', async () => {
+  render(<FirebasePortal />);
+  fireEvent.click(await screen.findByRole('button', { name: /새로운 이야기 시작/ }));
+  fireEvent.change(await screen.findByLabelText('당신의 대사'), { target: { value: '첫 계정의 미전송 대사' } });
+  await act(async () => { identity.user = user('second'); identity.observer!(identity.user); });
+  expect(screen.getByRole('button', { name: /새로운 이야기 시작/ })).toBeTruthy();
+  expect(screen.queryByLabelText('당신의 대사')).toBeNull();
+  expect((screen.getByRole('button', { name: '이어하기' }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('renders a real account summary on direct account navigation without mock destructive actions', async () => {
+  history.replaceState(null, '', '/account'); render(<FirebasePortal />);
+  expect(await screen.findByRole('heading', { name: '내 계정', level: 1 })).toBeTruthy();
+  expect(screen.getByText('first@example.invalid')).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: '내 자산' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /삭제|이전/ })).toBeNull();
+});
+
+it('isolates all three voice preferences by UID, restores them for the same UID and ignores legacy global settings', () => {
+  const legacy = new VoicePreferencesStore(localStorage); legacy.set('master_enabled', true); legacy.set('npc_enabled', false);
+  const storage = (id: string) => accountStorage({ id: 'firebase_' + id, name: id, email: '', role: 'PLAYER' });
+  const store = new GameStore(new MockGameApi());
+  const a = renderHook(() => useGameVoice(store, storage('first')));
+  expect(a.result.current.preferences.getSnapshot()).toEqual({ master_enabled: false, player_enabled: true, npc_enabled: true });
+  act(() => { a.result.current.preferences.set('master_enabled', true); a.result.current.preferences.set('player_enabled', false); });
+  a.unmount();
+  const b = renderHook(() => useGameVoice(store, storage('second')));
+  expect(b.result.current.preferences.getSnapshot()).toEqual({ master_enabled: false, player_enabled: true, npc_enabled: true }); b.unmount();
+  const restored = renderHook(() => useGameVoice(store, storage('first')));
+  expect(restored.result.current.preferences.getSnapshot()).toEqual({ master_enabled: true, player_enabled: false, npc_enabled: true });
+});

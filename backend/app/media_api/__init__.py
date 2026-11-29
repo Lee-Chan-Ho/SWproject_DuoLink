@@ -1,0 +1,1 @@
+"""Validated internal integration boundary."""

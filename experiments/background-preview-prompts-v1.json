@@ -1,0 +1,24 @@
+{
+  "version": "1.0.0",
+  "date": "2026-11-26",
+  "purpose": "학교 우선 개발과 사무실 후속 배경 준비",
+  "generation_mode": "built-in image_gen",
+  "scope": "DEVELOPMENT_PREVIEW_ONLY",
+  "default_setting": "school",
+  "final_team_style_approved": false,
+  "comfyui_generation_integration": false,
+  "assets": [
+    {
+      "setting": "school",
+      "file": "frontend/public/media/backgrounds/school-courtyard-v1.png",
+      "prompt": "Use case: photorealistic-natural. Asset type: DUOLINK visual novel game environment background, single standalone landscape image in 16:9 widescreen composition. Primary request: a bright welcoming contemporary Korean UNIVERSITY campus courtyard during daytime, for an adult college romance game. Realistic cinematic photography, believable modern campus architecture, light ivory stone buildings and large windows, leafy green trees, subtle campus benches, spacious open central walkway with room for an independent character sprite. Soft clear daylight, natural warm ivory and pale blue light, fresh spring atmosphere. Eye-level camera, balanced medium-wide establishing shot, straight architectural lines, restrained realistic detail. Keep the foreground center and lower area uncluttered for later transparent dialogue UI overlay. Environment only: absolutely no people, silhouettes, characters, text, signs, logos, interface, watermark, split panels or collage. This must read as a university rather than a primary/secondary school. Not illustration, not anime, not a 3D render. Generate one complete standalone background.",
+      "display_review": "학교 중정, 인물 없음, 밝은 낮, 개발용 표시 허용"
+    },
+    {
+      "setting": "office",
+      "file": "frontend/public/media/backgrounds/office-daylight-v1.png",
+      "prompt": "Use case: photorealistic-natural. Asset type: DUOLINK visual novel game environment background, single standalone landscape image in 16:9 widescreen composition. Primary request: a bright modern Korean workplace office interior, prepared as the second setting alongside a university campus. Realistic cinematic architectural photography, believable contemporary office with off-white walls, warm pale oak desks, organized monitors with blank dark screens, soft daylight from large windows, a few modest green indoor plants, glass meeting room partitions. Eye-level medium-wide establishing shot from an open aisle, clear central and lower foreground area for independent character sprites and later transparent dialogue UI. Welcoming refined everyday professional atmosphere rather than luxury corporate showroom. Natural light ivory, warm wood and soft daylight blues. Environment only, absolutely no people, no characters, no silhouettes, no readable text, brand logos, signs, watermarks, interface, split panels or collage. Real photograph look, not anime, not illustration, not 3D render. Generate one complete standalone office background.",
+      "display_review": "현대적인 사무실, 개발용 표시 허용, 학교 장면에서는 선택 제외"
+    }
+  ]
+}

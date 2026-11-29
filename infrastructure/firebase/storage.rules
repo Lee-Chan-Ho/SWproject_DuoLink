@@ -1,0 +1,9 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Private media goes through the authorized server API in this first design.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
