@@ -10,5 +10,11 @@
 .media-admin-actions label { display: grid; gap: 8px; }.media-admin-actions textarea { resize: vertical; min-height: 70px; }.media-admin-actions > div { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }.media-audit { margin-top: 28px; padding-top: 20px; border-top: 1px solid #524258; }.media-audit h2 { font-size: 18px; }.media-audit li { padding: 8px 0; font-size: 13px; overflow-wrap: anywhere; }
 .account-page { max-width: 960px; }.account-page > section { padding: 24px; border: 1px solid #514056; background: #1c1822; border-radius: 12px; margin: 22px 0; }.account-page h2 { font-size: 19px; }.account-page p { line-height: 1.7; }.account-counts { display: flex; gap: 24px; flex-wrap: wrap; }.account-counts strong { display: block; font-size: 27px; }
 .admin-home > .media-workspace { padding-left: 0; padding-right: 0; }
+.asset-approval-tabs { display: flex; gap: 8px; margin: 20px 0; border-bottom: 1px solid #403445; padding-bottom: 12px; }
+.asset-approval-tabs button { padding: 10px 20px; border: 1px solid #534352; border-radius: 7px; background: transparent; color: inherit; font: inherit; }
+.asset-approval-tabs button[aria-selected=true] { background: #503747; border-color: #bc8b9e; color: #f5d2df; }
+.asset-approval-tabs button:focus-visible { outline: 3px solid #efc2d1; outline-offset: 3px; }
+.audit-table-wrap { overflow-x: auto; }.audit-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.audit-table th, .audit-table td { padding: 16px; border-bottom: 1px solid #403445; overflow-wrap: anywhere; }.audit-table th { color: #b6a4bb; }.audit-table time { white-space: nowrap; }
 .media-provenance dl { display: block; }.media-provenance dl > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
 @media (max-width: 800px) { .media-columns { grid-template-columns: 1fr; }.media-title { flex-wrap: wrap; }.media-workspace, .account-page { padding: 24px 16px; } }

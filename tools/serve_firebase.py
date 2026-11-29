@@ -9,6 +9,7 @@ import uvicorn
 from app.main import create_app
 
 parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--port',type=int,default=8010);args=parser.parse_args()
-folder=ROOT/'.local/firebase';folder.mkdir(parents=True,exist_ok=True)
+folder=Path(os.environ['DUOLINK_RUNTIME_DIRECTORY']) if os.getenv('DUOLINK_RUNTIME_DIRECTORY') else ROOT/'.local/firebase'
+folder.mkdir(parents=True,exist_ok=True)
 (folder/'api-process.json').write_text(json.dumps({'Pid':os.getpid(),'Port':args.port}),encoding='utf-8')
 uvicorn.run(create_app(),host='127.0.0.1',port=args.port,access_log=False)

@@ -2,7 +2,7 @@ import type { GameMessage } from '../../types/game';
 import { defaultVoicePreferences, type VoicePreferences } from '../../state/voicePreferences';
 import type { SpeechDriver, VoiceOption } from './browserSpeech';
 type Speaker = GameMessage['speaker'];
-type Item = { id: string; text: string; speaker: Speaker; context: string };
+type Item = { id: string; messageId: string; text: string; speaker: Speaker; context: string };
 export interface VoiceState { notice: string | null; voiceName: string | null; speaking: Speaker | null; queued: number }
 export class TtsController {
   private settings: VoicePreferences = { ...defaultVoicePreferences };
@@ -43,7 +43,7 @@ export class TtsController {
       const id = this.context.split('|')[0] + ':' + message.message_id;
       if (this.seen.has(id)) continue;
       this.seen.add(id);
-      if (!historical && this.enabled(message.speaker)) this.queue.push({ id, context, speaker: message.speaker, text: message.content });
+      if (!historical && this.enabled(message.speaker)) this.queue.push({ id, messageId: message.message_id, context, speaker: message.speaker, text: message.content });
     }
     // Bound this in-memory dedupe index; historical messages are never fed from LOG.
     if (this.seen.size > 10000) this.seen = new Set([...this.seen].slice(-5000));
@@ -52,7 +52,7 @@ export class TtsController {
   preview = () => {
     if (!this.enabled('CHARACTER')) { this.publish('미리듣기는 전체 음성과 NPC 음성을 켠 뒤 사용할 수 있습니다.'); return; }
     if (this.current?.id.startsWith('preview_') || this.queue.some(item => item.id.startsWith('preview_'))) return;
-    this.queue.push({ id: 'preview_' + this.generation + '_' + Date.now(), text: '안녕하세요. 듀오링크 한국어 음성 확인입니다.', speaker: 'CHARACTER', context: this.context });
+    this.queue.push({ id: 'preview_' + this.generation + '_' + Date.now(), messageId: 'preview', text: '안녕하세요. 듀오링크 한국어 음성 확인입니다.', speaker: 'CHARACTER', context: this.context });
     this.publish(); this.pump();
   };
   private cancelCurrent() {
@@ -60,6 +60,11 @@ export class TtsController {
     try { this.driver.cancel(); } catch { /* Text remains usable even when the browser voice engine fails. */ }
   }
   stop = () => { this.queue = []; this.cancelCurrent(); this.publish(); };
+  stopSpeaker = (speaker: Speaker) => {
+    this.queue = this.queue.filter(item => item.speaker !== speaker);
+    if (this.current?.speaker === speaker) this.cancelCurrent();
+    this.publish(); this.pump();
+  };
   private pump() {
     if (this.current || !this.queue.length) return;
     const voice = this.voice();
@@ -77,12 +82,13 @@ export class TtsController {
         this.publish(error === 'not-allowed' ? '음성 재생이 차단됐어요. 음성 설정에서 한국어 미리듣기를 눌러 확인해 주세요.' : '음성을 재생하지 못했어요. 텍스트로 계속하거나 음성 설정에서 다시 확인해 주세요.');
       } else { this.publish(); this.pump(); }
     };
-    this.timer = setTimeout(() => finish('start-timeout'), 10000);
+    const speechContext = { messageId: item.messageId, sessionId: item.context.split('|')[0], contextId: item.context.split('|')[1] ?? '', speaker: item.speaker };
+    this.timer = setTimeout(() => finish('start-timeout'), this.driver.prepareTimeoutMs?.(speechContext) ?? this.driver.startTimeoutMs ?? 10000);
     try {
       this.driver.speak(item.text, voice, { start: () => {
         if (!valid()) return;
         clearTimeout(this.timer); this.timer = setTimeout(() => finish('speech-timeout'), 180000);
-      }, end: () => finish(), error: code => finish(code) });
+      }, end: () => finish(), error: code => finish(code) }, speechContext);
     } catch { finish('speech-failed'); }
   }
 }

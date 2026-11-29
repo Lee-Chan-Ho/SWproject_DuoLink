@@ -18,6 +18,14 @@
 .admin-workspace { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #4a3b4d; border-radius: 12px; overflow: hidden; background: #211d27; }.admin-workspace > div { padding: 30px; }.admin-workspace p:not(.portal-kicker) { color: #bfb2c2; line-height: 1.7; }.admin-workspace img { width: 100%; height: 100%; max-height: 280px; object-fit: cover; }
 .admin-accounts { margin-top: 40px; overflow-x: auto; }.admin-accounts h2 { font-size: 19px; }.admin-accounts p { font-size: 13px; color: #a79dac; }.admin-accounts table { width: 100%; text-align: left; border-collapse: collapse; font-size: 13px; }.admin-accounts th, .admin-accounts td { padding: 16px; border-bottom: 1px solid #403445; white-space: nowrap; }.admin-accounts th { color: #b6a4bb; font-weight: 500; }
 .portal-denied { max-width: 700px; margin: 12vh auto; padding: 30px; }.portal-denied p { line-height: 1.7; }
+.workspace-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 16px 4.5%; background: #1c1921; border-bottom: 1px solid #3b303e; color: #d9d1dc; }
+.account-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; max-width: 100%; gap: 12px; margin-left: auto; }
+.account-nav .account-avatar { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; flex-shrink: 0; border-radius: 50%; }
+.account-nav .account-avatar:hover, .account-nav .account-avatar[aria-current=page] { background: #3d2c39; border-color: #bc8b9e; color: #f0c5d4; }
+.workspace-nav > span { margin-right: 16px; color: #ada5b1; font-size: 12px; }
+.workspace-nav a { padding: 9px 14px; border-radius: 6px; color: inherit; text-decoration: none; font-size: 13px; }
+.workspace-nav a[aria-current=page] { background: #3d2c39; color: #f0c5d4; }
+.workspace-nav a:hover { background: #302631; }.workspace-nav :focus-visible { outline: 3px solid #efc2d1; outline-offset: 3px; }
 .login-page :focus-visible, .account-nav :focus-visible, .admin-home :focus-visible { outline: 3px solid #efc2d1; outline-offset: 4px; }
 @media (max-width: 800px) { .login-page { grid-template-columns: 1fr; }.login-story { min-height: 330px; padding: 28px; }.login-story h1 { font-size: 28px; }.login-story small { display: none; }.login-panel { padding: 35px 24px 20px; }.account-nav { gap: 12px; }.account-links { gap: 14px; }.admin-home { padding: 30px 20px; }.admin-stats { gap: 10px; }.admin-stats article { padding: 16px; }.admin-workspace { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .login-page *, .account-nav *, .admin-home * { transition: none; scroll-behavior: auto; } }

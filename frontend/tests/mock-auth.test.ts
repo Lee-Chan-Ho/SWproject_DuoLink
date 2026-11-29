@@ -12,6 +12,9 @@ it('resolves canonical roles from fixture id and rejects invalid login', () => {
   expect(canVisit(player, '/game')).toBe(true);
   expect(canVisit(player, '/review')).toBe(false);
   expect(canVisit(player, '/admin')).toBe(false);
+  expect(canVisit(player, '/admin/audit')).toBe(false);
+  expect(canVisit(mockAccounts[1], '/admin/audit')).toBe(false);
+  expect(canVisit(mockAccounts[2], '/admin/audit')).toBe(true);
   logoutMock(); expect(readMockAccount()).toBeNull();
 });
 it('isolates mock accounts archives without removing previous data', () => {

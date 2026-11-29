@@ -12,13 +12,17 @@ import { VoiceSettings } from '../components/voice/VoiceSettings';
 import type { SceneMediaSource } from '../services/media/sceneMedia';
 import { useSceneMedia } from '../services/media/useSceneMedia';
 import { useVoiceProfile } from '../services/voice/useVoiceProfile';
+import { useServerVoice } from '../services/voice/useServerVoice';
+import type { VoiceClient } from '../services/voice/serverVoice';
 
-export function GamePage({ store, mode, voiceStorage, media, voiceProfileKey = 'guest' }: { store: GameStore; mode: GameApi['mode']; voiceStorage?: Storage; media?: SceneMediaSource; voiceProfileKey?: string }) {
+export function GamePage({ store, mode, voiceStorage, media, voiceProfileKey = 'guest', voiceClient }: { store: GameStore; mode: GameApi['mode']; voiceStorage?: Storage; media?: SceneMediaSource; voiceProfileKey?: string; voiceClient?: VoiceClient }) {
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [logSession, setLogSession] = useState<string | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
-  const voice = useGameVoice(store, voiceStorage);
   const profile = useVoiceProfile(voiceProfileKey);
+  const serverVoice = useServerVoice(voiceClient);
+  const cloneEnabled = Boolean(profile.profile?.useRequested && !profile.busy && serverVoice.profile?.sample_id === 'local_' + profile.profile?.createdAt && serverVoice.engineConfigured && !serverVoice.blocked && !serverVoice.busy);
+  const voice = useGameVoice(store, voiceStorage, voiceClient, serverVoice.profile, cloneEnabled);
   const [profileError, setProfileError] = useState('');
   const sceneMedia = useSceneMedia(media, state.snapshot, mode === 'http' ? store.refreshPresentation : undefined);
   const fallbackCatalog = mode === 'http' ? undefined : { assets: developmentSceneAssets, scope: developmentScope };
@@ -65,7 +69,7 @@ export function GamePage({ store, mode, voiceStorage, media, voiceProfileKey = '
           {voice.state.notice && <p className="voice-inline-notice" role="status">{voice.state.notice}</p>}
           <div className="clone-chat-control"><label><span>내 음성 사용 요청</span><input type="checkbox" role="switch" checked={Boolean(profile.profile?.useRequested)} disabled={!profile.profile || profile.busy}
             aria-describedby="clone-chat-hint" onChange={async event => { setProfileError(''); if (!await profile.requestUse(event.target.checked)) setProfileError('내 음성 설정을 저장하지 못했습니다. 설정에서 녹음 상태를 확인해 주세요.'); }} /></label>
-            <span id="clone-chat-hint">{profile.busy ? '음성 설정 저장·확인 중…' : !profile.profile ? '설정에서 녹음 후 켤 수 있습니다.' : profile.profile.useRequested ? '사용 요청 ON · 엔진 연결 전에는 기본 TTS 설정을 따릅니다.' : '사용 요청 OFF · 기본 TTS 설정을 따릅니다.'}</span>
+            <span id="clone-chat-hint">{profile.busy ? '음성 설정 저장·확인 중…' : !profile.profile ? '설정에서 녹음 후 켤 수 있습니다.' : cloneEnabled ? '사용 요청 ON · 내 등록 음성 합성 시도, 실패 시 기본 TTS' : profile.profile.useRequested ? '사용 요청 ON · 서버 등록·엔진 준비 전에는 기본 TTS 설정을 따릅니다.' : '사용 요청 OFF · 기본 TTS 설정을 따릅니다.'}</span>
           </div>{profileError && <p role="alert" className="notice">{profileError}</p>}
           <div className="recovery-actions">
             {media && <button className="secondary-button" disabled={sceneMedia.loading} onClick={sceneMedia.refresh}>{sceneMedia.loading ? '이미지 확인 중…' : '장면 이미지 다시 확인'}</button>}
@@ -80,7 +84,7 @@ export function GamePage({ store, mode, voiceStorage, media, voiceProfileKey = '
       </main>}
     {state.saveNotice && <p className="save-notice" role="alert">{state.saveNotice}</p>}
     {logSession && state.snapshot?.session_id === logSession && <LogDialog store={store} sessionId={logSession} onClose={() => setLogSession(null)} />}
-    {voiceOpen && <VoiceSettings preferences={voice.preferences} controller={voice.controller} profile={profile} onClose={() => setVoiceOpen(false)} />}
+    {voiceOpen && <VoiceSettings preferences={voice.preferences} controller={voice.controller} profile={profile} serverVoice={serverVoice} onClose={() => setVoiceOpen(false)} />}
     <footer>{mode === 'ollama' ? 'Ollama가 실제로 답합니다. 진행·장면은 테스트용이며, 마지막 대화는 이 브라우저에 저장됩니다.' : mode === 'mock' ? '테스트 대사·임시 장면을 사용하며, 마지막 대화는 이 브라우저에 저장됩니다.' : 'DUOLINK · YOUR WORDS, OUR STORY'}</footer>
   </div>;
 }

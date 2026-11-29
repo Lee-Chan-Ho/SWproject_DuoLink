@@ -25,6 +25,24 @@ def accepted(r):
     return accept_fixture(r,job)
 
 
+def test_admin_unapproved_filter_includes_pending_and_rejected_before_paging(runtime):
+    from app.media_api.admin import AdminQueries
+    asset=accepted(runtime);repository=runtime['repository']
+    with repository.transaction() as con:
+        original=dict(con.execute('SELECT * FROM media_assets WHERE asset_id=?',(asset['asset_id'],)).fetchone())
+        for identifier,status in [('quality_a','REVIEW_PENDING'),('quality_b','REJECTED'),('quality_c','ACCEPTED')]:
+            row={**original,'asset_id':identifier,'quality_status':status,'job_id':None,'output_node':None}
+            columns=','.join(row);placeholders=','.join('?' for _ in row)
+            con.execute(f'INSERT INTO media_assets({columns}) VALUES({placeholders})',list(row.values()))
+    queries=AdminQueries(repository)
+    page=queries.list(quality='UNAPPROVED',limit=1)
+    assert [row['asset_id'] for row in page['assets']]==['quality_a'] and page['next_after']=='quality_a'
+    page=queries.list(quality='UNAPPROVED',after=page['next_after'],limit=1)
+    assert [row['asset_id'] for row in page['assets']]==['quality_b'] and page['next_after'] is None
+    assert all(row['quality_status']=='ACCEPTED' for row in queries.list(quality='ACCEPTED')['assets'])
+    assert [row['asset_id'] for row in queries.list(quality='REJECTED')['assets']]==['quality_b']
+
+
 def grant(principal='principal_a',scope='scope_a',caps=frozenset(),expires=None):
     return VerifiedSession(principal,0,scope,1,time.time()+3600 if expires is None else expires,caps)
 

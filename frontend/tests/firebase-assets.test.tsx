@@ -46,20 +46,42 @@ it('discards an image fetched for an earlier selection and disallows pending ori
   expect((screen.getByRole('button', { name: 'PNG 다운로드' }) as HTMLButtonElement).disabled).toBe(true);
 });
 
-it('submits administrator filters to the server and refreshes audit after original access', async () => {
+it('submits administrator filters and accesses originals without loading the separate audit tab', async () => {
   list.mockResolvedValue({ assets: [{ ...item('admin-result'), version: 1, quality_status: 'ACCEPTED', lifecycle: 'ACTIVE', owner_status: 'ACTIVE' }], next_after: null });
   image.mockResolvedValue('blob:authorized');
   render(<FirebaseAssetsPage administrator />);
   await screen.findByText('admin-result');
+  fireEvent.click(screen.getByRole('tab', { name: '승인됨' }));
   fireEvent.change(screen.getByLabelText('장면·자산 검색'), { target: { value: 'school' } });
-  fireEvent.change(screen.getByLabelText('품질 상태'), { target: { value: 'ACCEPTED' } });
+  await waitFor(() => expect(list.mock.calls.at(-1)?.[2].quality).toBe('ACCEPTED'));
   fireEvent.click(screen.getByRole('button', { name: '검색' }));
   await waitFor(() => expect(list).toHaveBeenLastCalledWith(true, '', { query: 'school', quality: 'ACCEPTED', purpose: '', lifecycle: '' }, expect.any(AbortSignal)));
   fireEvent.click((await screen.findByText('admin-result')).closest('button')!);
   fireEvent.click(screen.getByRole('button', { name: '원본 보기' }));
   expect((await screen.findByRole('img')).getAttribute('src')).toBe('blob:authorized');
-  await waitFor(() => expect(audit).toHaveBeenCalledTimes(2));
+  expect(audit).not.toHaveBeenCalled();
+  expect(screen.queryByRole('heading', { name: '관리자 원본 접근 이력' })).toBeNull();
   expect(image).toHaveBeenCalledWith(true, 'admin-result', expect.any(AbortSignal));
+});
+
+it('defaults to unapproved and resets paging and selection when switching approval groups', async () => {
+  const pending={...item('pending_a'),quality_status:'REVIEW_PENDING',lifecycle:'ACTIVE',owner_status:'ACTIVE'};
+  const rejected={...item('rejected_b'),quality_status:'REJECTED',lifecycle:'ACTIVE',owner_status:'ACTIVE'};
+  const approved={...item('approved_c'),quality_status:'ACCEPTED',lifecycle:'ACTIVE',owner_status:'ACTIVE'};
+  list.mockImplementation(async (_admin,after,filter) => filter.quality==='ACCEPTED' ? {assets:[approved],next_after:null}
+    : after ? {assets:[rejected],next_after:null} : {assets:[pending],next_after:'pending_a'});
+  render(<FirebaseAssetsPage administrator />);await screen.findByText('pending_a');
+  expect(screen.getByRole('tab',{name:'미승인'}).getAttribute('aria-selected')).toBe('true');
+  expect(list.mock.calls[0][2].quality).toBe('UNAPPROVED');
+  expect(screen.queryByText('approved_c')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'다음 페이지'}));await screen.findByText('rejected_b');
+  fireEvent.click(screen.getByText('rejected_b').closest('button')!);expect(screen.getByRole('heading',{name:'rejected_b'})).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab',{name:'승인됨'}));await screen.findByText('approved_c');
+  expect(list.mock.calls.at(-1)?.slice(0,3)).toEqual([true,'',{query:'',quality:'ACCEPTED',purpose:'',lifecycle:''}]);
+  expect(screen.queryByRole('heading',{name:'rejected_b'})).toBeNull();
+  expect(screen.getByText('1페이지')).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole('tab',{name:'승인됨'}),{key:'ArrowLeft'});await screen.findByText('pending_a');
+  expect(list.mock.calls.at(-1)?.[2].quality).toBe('UNAPPROVED');
 });
 
 it('aborts view reads on departure and discards an original that ignores cancellation', async () => {
@@ -71,7 +93,7 @@ it('aborts view reads on departure and discards an original that ignores cancell
   // Administrator availability uses the server lifecycle/owner status.
   view.unmount();
   expect(list.mock.calls[0]![3]?.aborted).toBe(true);
-  expect(audit.mock.calls[0]![1]?.aborted).toBe(true);
+  expect(audit).not.toHaveBeenCalled();
   list.mockResolvedValue({ assets: [item('leaving')], next_after: null });
   const ownerView = render(<FirebaseAssetsPage />);
   fireEvent.click((await screen.findByText('leaving')).closest('button')!);

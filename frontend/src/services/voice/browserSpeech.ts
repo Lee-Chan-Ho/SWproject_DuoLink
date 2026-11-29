@@ -1,9 +1,13 @@
 export interface VoiceOption { id: string; name: string; lang: string; local: boolean }
+export interface SpeechContext { messageId: string; sessionId: string; contextId: string; speaker: 'PLAYER' | 'CHARACTER' }
+export interface SpeechCallbacks { start(): void; end(): void; error(code: string): void }
 export interface SpeechDriver {
   readonly supported: boolean;
   voices(): VoiceOption[];
   onVoicesChanged(listener: () => void): () => void;
-  speak(text: string, voice: VoiceOption, callbacks: { start(): void; end(): void; error(code: string): void }): void;
+  readonly startTimeoutMs?: number;
+  prepareTimeoutMs?(context: SpeechContext): number;
+  speak(text: string, voice: VoiceOption, callbacks: SpeechCallbacks, context?: SpeechContext): void;
   cancel(): void;
 }
 export class BrowserSpeechDriver implements SpeechDriver {

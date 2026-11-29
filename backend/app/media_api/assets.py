@@ -39,9 +39,14 @@ class AssetQueries:
                     if job:status=job['status']
                 plan=con.execute('SELECT plan_json FROM generation_jobs WHERE job_id=?',(row['job_id'],)).fetchone() if row['job_id'] else None
                 provenance=json.loads(plan[0]) if plan else None
+                imported=None
+                if con.execute("SELECT 1 FROM sqlite_master WHERE name='imported_image_sources'").fetchone():
+                    source=con.execute('SELECT source_json FROM imported_image_sources WHERE asset_id=?',(asset_id,)).fetchone()
+                    imported=json.loads(source[0]) if source else None
                 result['owner']={'asset_version':row['version'],'quality_status':row['quality_status'],'visibility':row['visibility'],
                     'share_approved':bool(row['share_approved']),'reuse_scope':row['reuse_scope'],'sync_status':status,
                     'label':'공유 자산' if row['visibility']=='PUBLIC' else '개인 자산',
+                    'imported_generation':imported,
                     'generation':{'workflow_id':provenance['workflow_id'],'workflow_version':provenance['workflow_version'],
                         'parameters':provenance['parameters'],'template_sha256':provenance['template_sha256']} if provenance else None}
             return result

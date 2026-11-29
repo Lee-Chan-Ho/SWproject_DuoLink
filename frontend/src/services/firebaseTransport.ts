@@ -5,7 +5,8 @@ const REQUEST_TIMEOUT_MS = 30_000;
 // Buffer under the same deadline as token acquisition and response headers.
 // Returning the original Response would leave json()/blob() outside that limit.
 async function bufferedResponse(response: Response, signal: AbortSignal) {
-  const limit = response.headers.get('Content-Type')?.split(';')[0] === 'image/png' ? 32 * 1024 * 1024 : 2 * 1024 * 1024;
+  const contentType = response.headers.get('Content-Type')?.split(';')[0];
+  const limit = contentType === 'image/png' ? 32 * 1024 * 1024 : contentType === 'audio/wav' ? 10 * 1024 * 1024 : 2 * 1024 * 1024;
   const reader = response.body?.getReader();
   if (!reader) return response;
   const cancel = () => { void reader.cancel().catch(() => {}); };

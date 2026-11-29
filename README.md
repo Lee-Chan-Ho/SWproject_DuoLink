@@ -148,3 +148,8 @@ python tools/report_benchmark.py --input .local/photoreal-variants
 기준 run은 전신 구도가 검토된 기본 인물 결과를 지정한다. 실행 결과의 REVIEW_PENDING은 품질 승인과 구분한다.
 표정 변경은 denoise 0.5, 큰 포즈/의상 변경은 0.85를 이번 시험의 시작값으로 사용한다.
 모델·대사·외형 조건이 달라지면 다시 검증한다.
+
+
+### 2026-11-30 현재 체크포인트
+
+실사 생성물 가져오기와 비공개 서버 음성 지원/기존 단일 TTS 큐 adapter를 추가했다. 관리자도 사용자 화면에서 시작하고 계정은 우측 아이콘, 관리 기능은 내부 탭으로 접근한다. 자산은 기본 미승인/승인됨 탭으로 구분한다. 현재 로컬 웹/API는 새 frontend 소스를 실행하며 기존 런타임 DB·이미지·인증 설정·Python을 명시 경로로 재사용한다. 음성 API는 기본 비활성인 opt-in이며 현재 로컬에서는 활성화했다. 실제 클로닝 모델은 설치/실행하지 않았다. [현재 구현·잔여 작업·저장 범위](docs/FRONTEND_CHECKPOINT.md)를 확인한다. [변경·시험·잔여 게이트](experiments/a-followup-code-2026-11-29.md), [음성 API 계약](contracts/voice-api.md), [격리 엔진 후보](voice-engine/README.md)를 따른다.
