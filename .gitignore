@@ -1,0 +1,96 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Secrets and local data
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+backend/data/
+
+# Frontend build
+node_modules/
+dist/
+
+# AI model files and generated/private assets
+*.gguf
+*.safetensors
+*.ckpt
+assets/generated/
+assets/recordings/
+backend/generated/
+
+# Local tooling
+*.log
+.DS_Store
+Thumbs.db
+
+# Additional local caches and test/build output
+.mypy_cache/
+.ruff_cache/
+.cache/
+.uv-cache/
+*.egg-info/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Runtime data and local credentials (keep .env.example above)
+.local/
+.secrets/
+.aws/
+.codex/
+storage/
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+*-firebase-adminsdk-*.json
+firebase-admin*.json
+*service-account*.json
+*service_account*.json
+credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Private inputs and recordings; public development images remain eligible
+assets/private/
+assets/uploads/
+recordings/
+voice-samples/
+*.wav
+*.mp3
+*.webm
+*.ogg
+*.m4a
+*.flac
+*.aac
+
+# Additional model weights and process artifacts
+*.pt
+*.pth
+*.onnx
+*.ggml
+pytorch_model*.bin
+*.pid
+*.tmp
+
+# Local integration/release reports contain machine and backup paths
+docs/STAGE91A_INTEGRATION_PREP_REPORT.md
+docs/STAGE91B_BACKEND_RELEASE_REPORT.md

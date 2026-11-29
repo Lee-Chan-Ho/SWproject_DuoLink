@@ -1,0 +1,41 @@
+[
+  {
+    "location_id": "location_01",
+    "name": "도서관",
+    "description": "조용한 대학 도서관",
+    "background_id": "test_bg_location_01",
+    "neighbors": [
+      "location_02",
+      "location_03"
+    ],
+    "allowed_characters": [
+      "character_01"
+    ]
+  },
+  {
+    "location_id": "location_02",
+    "name": "카페",
+    "description": "학교 앞 카페",
+    "background_id": "test_bg_location_02",
+    "neighbors": [
+      "location_01",
+      "location_03"
+    ],
+    "allowed_characters": [
+      "character_01"
+    ]
+  },
+  {
+    "location_id": "location_03",
+    "name": "캠퍼스",
+    "description": "대학 캠퍼스 산책로",
+    "background_id": "test_bg_location_03",
+    "neighbors": [
+      "location_01",
+      "location_02"
+    ],
+    "allowed_characters": [
+      "character_01"
+    ]
+  }
+]
