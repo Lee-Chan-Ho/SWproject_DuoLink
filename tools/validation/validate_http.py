@@ -101,8 +101,10 @@ try:
     req('GET','/api/health',200);req('GET','/health',200)
     schema=req('GET','/openapi.json',200).json()
     methods={(m.upper(),path) for path,values in schema['paths'].items() for m in values}
-    media_methods={(m,p) for m,p in methods if not p.startswith('/api/sessions') and p!='/api/health'}
-    assert len(methods)==31 and len(media_methods)==26
+    media_methods={(m,p) for m,p in methods if not p.startswith('/api/sessions') and p!='/api/health' and not p.startswith('/api/voice/')}
+    legacy={tuple(item) for item in json.loads((ROOT/'backend/tests_support/api_baseline.json').read_text())}
+    assert {item for item in methods if not item[1].startswith('/api/voice/')}==legacy
+    assert len(methods)==39 and len(media_methods)==26
     # Every media operation is reachable at its unchanged path and stays closed
     # without credentials. No GPU or mutation can be triggered by these probes.
     for method,path in sorted(media_methods):
@@ -224,7 +226,10 @@ try:
     phase='product-default'
     default=start('product_default',auth='closed',story='mock',application='product')
     req('GET','/api/health',200);req('GET','/health',200)
-    assert len(req('GET','/openapi.json',200).json()['paths'])==31
+    default_schema=req('GET','/openapi.json',200).json()
+    default_operations={(m.upper(),p) for p,v in default_schema['paths'].items() for m in v}
+    assert {item for item in default_operations if not item[1].startswith('/api/voice/')}==legacy
+    assert len(default_operations)==39
     assert req('GET','/api/auth/session',503).json()['code']=='SESSION_AUTH_NOT_CONFIGURED'
     req('GET','/api/assets',503)
     assert req('POST','/api/internal/media/scopes',503,json={}).json()['code']=='INTERNAL_AUTH_NOT_CONFIGURED'
@@ -235,7 +240,7 @@ try:
     assert len(req('GET',dpath+'/messages',200,headers=dauth).json()['messages'])==2
     stop(default)
     assert json.loads(default['record'].with_suffix('.startup.json').read_text())['processor']=='MockTurnProcessor'
-    result={'verdict':'PASS','port':PORT,'http_requests':len(transcript),'r2_semantic_requests':original_request_count,'product_default_requests':len(transcript)-original_request_count,'operations':len(methods),'game_operations':5,'media_operations':26,
+    result={'verdict':'PASS','port':PORT,'http_requests':len(transcript),'r2_semantic_requests':original_request_count,'product_default_requests':len(transcript)-original_request_count,'operations':len(methods),'game_operations':5,'media_operations':26,'voice_operations':8,'legacy_operations':31,
         'all_media_paths_unauthenticated_closed':True,'root_app_without_mounts':True,'separate_databases':True,'cross_database_writes':False,
         'restart_restored_state_log_head_asset_and_cancelled_job':True,'tables':tables,'processes':[{k:v for k,v in p.items() if k not in ['process','log','stop','record']} for p in processes]}
     (AUDIT/'manifests'/f'{LABEL}.json').write_text(json.dumps(result,indent=2),encoding='utf-8')

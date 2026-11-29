@@ -95,3 +95,10 @@ python tools/validation/validate_ollama.py --label optional_real_model
 ```
 
 HTTP 도구는 기존 94건 의미와 실제 기본 제품 launcher smoke 11건을 확인합니다. 신규 임시 DB·기존 합성 PNG fixture만 사용하고 시작한 서버만 종료합니다. 실제 Firebase/S3·개인 미디어에 접속하지 않습니다. 선택 실모델 도구는 GPU 유휴와 기존 모델 설치 조건 미충족 시 대화를 보내지 않고 미수행으로 기록합니다.
+## Role A voice and image update foundation
+
+The root keeps the existing 31 operations and adds eight /api/voice operations. Voice profiles use the separate media DB; game schema/scenarios are unchanged. DUOLINK_VOICE=0 and DUOLINK_VOICE_ENGINE_CONFIGURED=0 are safe defaults; DUOLINK_VOICE_DIRECTORY selects private local storage. The API never imports torch/qwen_tts or starts a GPU worker. Product DEVELOPMENT_CONFIRMED synthesis remains closed pending B ownership/message confirmation, even with the engine flag set. Synthetic validation explicitly opts in via the app factory only.
+
+New operator tools require an existing media DB and reject game DB paths read-only before opening for writes. import_generated_images.py is dry-run by default and does not grant quality/public approval. Actual imports/Firebase credentials/model workers require separate operational authorization. tools/start_firebase_app.ps1 preserves the unified server and frozen Python/Node resolvers, supports RuntimeDirectory and PythonPath as an alias for PythonExe, and keeps the voice engine off. tools/serve_firebase.py accepts an explicit runtime directory or DUOLINK_RUNTIME_DIRECTORY without changing existing configured paths.
+
+New synthetic real HTTP/component UI validation: python tools/validation/validate_role_a_updates.py --artifacts-dir <private-output> --label <new-label> --node <portable-node.exe> --browser. The fixture Vite config and e2e-fixtures HTML are validation-only; the product entry does not import the synthetic identity adapter. No real Firebase/model/personal audio is used.

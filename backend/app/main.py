@@ -15,7 +15,7 @@ from app.config import get_database_path
 
 GAME_STATE = ('scenarios', 'game_store', 'story_processor')
 MEDIA_STATE = ('repository', 'session_verifier', 'generation_queue', 'assets', 'composer',
-               'reviews', 'asset_queries', 'admin_queries', 'uploads')
+               'reviews', 'asset_queries', 'admin_queries', 'uploads', 'voice')
 
 
 class GameCors:
@@ -31,7 +31,7 @@ class GameCors:
 
 
 def create_app(database_path=None, scenario_path=None, *, story_mode=None, provider=None,
-               media_settings=None, session_verifier=None):
+               media_settings=None, session_verifier=None, allow_development_voice=False):
     database_path = Path(database_path).expanduser().resolve() if database_path is not None else get_database_path()
     media_settings = media_settings or media_settings_from_environment()
     verifier = configured_verifier(media_settings, session_verifier)
@@ -40,7 +40,8 @@ def create_app(database_path=None, scenario_path=None, *, story_mode=None, provi
         raise ValueError('Game and media databases must be separate')
     game = create_game_app(database_path, scenario_path,
                            story_mode=story_mode, provider=provider)
-    media = create_media_app(media_settings, session_verifier=verifier)
+    media = create_media_app(media_settings, session_verifier=verifier,
+                             allow_development_voice=allow_development_voice)
     # FastAPI 0.165 retains included routers lazily; keep them, excluding only
     # the four automatic Starlette documentation routes. No private FastAPI API.
     business_routes = lambda source: [r for r in source.routes if not (isinstance(r, Route) and not isinstance(r, APIRoute))]

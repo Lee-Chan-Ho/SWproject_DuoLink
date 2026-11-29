@@ -1,8 +1,8 @@
 [CmdletBinding()]
-param([string]$KeyPath,[string]$Project='duolink-jun',[int]$WebPort=5181,[int]$ApiPort=8010,[string]$PythonExe,[string]$NodeExe)
+param([string]$KeyPath,[string]$Project='duolink-jun',[int]$WebPort=5181,[int]$ApiPort=8010,[Alias('PythonPath')][string]$PythonExe,[string]$NodeExe,[string]$RuntimeDirectory,[switch]$VoiceApi)
 $ErrorActionPreference='Stop'
 $taskRoot=Split-Path -Parent $PSScriptRoot
-$taskFolder=Join-Path $taskRoot '.local/firebase'
+$taskFolder=if ($RuntimeDirectory) { [IO.Path]::GetFullPath($RuntimeDirectory) } else { Join-Path $taskRoot '.local/firebase' }
 New-Item -ItemType Directory -Force -Path $taskFolder | Out-Null
 $taskConfig=Join-Path $taskFolder 'connection.json'
 if (-not $KeyPath -and (Test-Path -LiteralPath $taskConfig)) { $KeyPath=(Get-Content -LiteralPath $taskConfig -Raw | ConvertFrom-Json).key_path }
@@ -14,6 +14,9 @@ $env:DUOLINK_FIREBASE_AUTH='1';$env:DUOLINK_FIREBASE_PROJECT_ID=$Project
 $env:DUOLINK_DB_PATH=(Join-Path $taskFolder 'game.sqlite3')
 $env:DUOLINK_DATABASE_PATH=(Join-Path $taskFolder 'media.sqlite');$env:DUOLINK_ASSET_DIRECTORY=(Join-Path $taskFolder 'assets')
 $env:DUOLINK_GENERATION='1';$env:DUOLINK_DEV_OLLAMA='0';$env:DUOLINK_STORAGE='disabled'
+$env:DUOLINK_RUNTIME_DIRECTORY=$taskFolder
+$env:DUOLINK_VOICE=if ($VoiceApi) { '1' } else { '0' }
+$env:DUOLINK_VOICE_ENGINE_CONFIGURED='0';$env:DUOLINK_VOICE_DIRECTORY=(Join-Path $taskFolder 'voice')
 . (Join-Path $PSScriptRoot 'resolve_python.ps1')
 $taskPython=Resolve-DuoLinkPython -PythonExe $PythonExe
 . (Join-Path $PSScriptRoot 'resolve_node.ps1')

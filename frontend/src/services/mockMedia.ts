@@ -32,7 +32,7 @@ export class MockMediaApi implements ReviewClient {
   private project(row: RecordItem, actor: MockAccount): MediaItem { const { ownerId, image: _image, prompt: _prompt, ...value } = row; return { ...value, own: ownerId === actor.id }; }
   private filter(rows: RecordItem[], filter: MediaFilter) {
     const query = (filter.query ?? '').trim().toLowerCase();
-    return rows.filter(row => (!query || [row.title, row.scene, row.asset_id].some(value => value.toLowerCase().includes(query))) && (!filter.purpose || row.purpose === filter.purpose) && (!filter.quality || row.quality_status === filter.quality) && (!filter.lifecycle || row.lifecycle === filter.lifecycle));
+    return rows.filter(row => (!query || [row.title, row.scene, row.asset_id].some(value => value.toLowerCase().includes(query))) && (!filter.purpose || row.purpose === filter.purpose) && (!filter.quality || (filter.quality === 'UNAPPROVED' ? ['REVIEW_PENDING','REJECTED'].includes(row.quality_status) : row.quality_status === filter.quality)) && (!filter.lifecycle || row.lifecycle === filter.lifecycle));
   }
   private log(row: RecordItem, actor: MockAccount, action: string) { this.audit.push({ id: this.audit.length + 1, assetId: row.asset_id, actor: actor.name, action, at: new Date().toISOString() }); }
   listAssets(filter: MediaFilter = {}) { const actor = this.session(); return this.filter(this.assets.filter(row => this.accessible(row, actor)), filter).map(row => this.project(row, actor)); }

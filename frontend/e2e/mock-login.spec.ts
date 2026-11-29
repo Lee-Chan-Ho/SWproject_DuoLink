@@ -17,6 +17,8 @@ test('login routes by role, protects deep links, persists refresh and logs out',
   await expect(page.getByRole('heading', { name: '이 화면에 접근할 수 없습니다.' })).toBeVisible();
   await page.getByRole('button', { name: '로그아웃', exact: true }).click();
   await login(page, '관리자');
+  await expect(page).toHaveURL(/\/game$/);
+  await page.getByRole('link', { name: '관리 화면', exact: true }).click();
   await expect(page.getByRole('heading', { name: '관리 홈', exact: true })).toBeVisible();
   await page.reload(); await expect(page).toHaveURL(/\/admin$/);
   await page.getByRole('button', { name: '검토 화면 열기 ↗' }).click();
@@ -30,7 +32,7 @@ test('login routes by role, protects deep links, persists refresh and logs out',
   await expect(page.getByRole('heading', { name: '다시 만나 반가워요.' })).toBeVisible();
   await login(page, '검토 담당자');
   await expect(page.getByRole('heading', { name: '이미지 품질 검토', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: '관리 홈', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '자산 관리', exact: true })).toHaveCount(0);
   expect(unexpected).toEqual([]);
   await page.screenshot({ path: '../.local/mock-login-review.png', fullPage: true });
 });

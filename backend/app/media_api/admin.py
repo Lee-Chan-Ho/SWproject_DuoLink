@@ -8,11 +8,13 @@ class AdminQueries:
     def list(self,*,purpose=None,quality=None,lifecycle=None,query='',after='',limit=30):
         if not 1<=limit<=100 or len(query)>200:raise RepositoryError('INVALID_SEARCH',422)
         filters={'purpose':(purpose,{'BACKGROUND','CHARACTER','CHARACTER_VARIANT','EVENT','POSTPROCESS','CG','FULL_CG'}),
-            'quality_status':(quality,{'REVIEW_PENDING','ACCEPTED','REJECTED'}),'lifecycle':(lifecycle,{'ACTIVE','BLOCKED','DELETED','DELETE_PENDING'})}
+            'quality_status':(quality,{'REVIEW_PENDING','ACCEPTED','REJECTED','UNAPPROVED'}),'lifecycle':(lifecycle,{'ACTIVE','BLOCKED','DELETED','DELETE_PENDING'})}
         clauses=['a.asset_id>?'];parameters=[after]
         for field,(value,allowed) in filters.items():
             if value is not None:
                 if value not in allowed:raise RepositoryError('INVALID_SEARCH',422)
+                if field=='quality_status' and value=='UNAPPROVED':
+                    clauses.append("a.quality_status IN ('REVIEW_PENDING','REJECTED')");continue
                 clauses.append('a.'+field+'=?');parameters.append(value)
         if query:
             clauses.append("(instr(lower(a.asset_id),lower(?))>0 OR instr(lower(COALESCE(i.context_id,'')),lower(?))>0 OR instr(lower(a.style_id),lower(?))>0)")

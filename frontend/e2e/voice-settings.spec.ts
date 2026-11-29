@@ -15,6 +15,8 @@ test('voice controls persist, read only new confirmed dialogue and retain keyboa
     Object.defineProperty(window,'speechSynthesis',{ value: speech });
   });
   await page.goto('/'); await page.getByRole('button', { name: /새로운 이야기 시작/ }).click();
+  // Wait for creation to finish before enabling TTS; initial fixture dialogue is historical for this check.
+  await expect(page.getByLabel('당신의 대사')).toBeVisible();
   const trigger = page.getByRole('button', { name: '음성 설정', exact: true }); await trigger.click();
   const dialog = page.getByRole('dialog', { name: '음성 설정' });
   await expect(dialog.getByRole('button', { name: '음성 설정 닫기' })).toBeFocused();

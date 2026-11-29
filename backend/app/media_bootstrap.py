@@ -41,6 +41,9 @@ class Settings:
     reviewer_id: str = 'local_quality_reviewer'
     storage_config: StorageConfig | None = None
     firebase_project_id: str | None = None
+    voice_enabled: bool = False
+    voice_engine_configured: bool = False
+    voice_directory: Path | None = None
 
     def __post_init__(self):
         if self.reviewer_token and self.internal_token and secrets.compare_digest(self.reviewer_token.encode(),self.internal_token.encode()):
@@ -60,10 +63,13 @@ class Settings:
             reviewer_id=os.getenv('DUOLINK_REVIEWER_ID','local_quality_reviewer'),
             storage_config=StorageConfig.from_environment() if os.getenv('DUOLINK_STORAGE')=='s3' else None,
             firebase_project_id=os.getenv('DUOLINK_FIREBASE_PROJECT_ID') if os.getenv('DUOLINK_FIREBASE_AUTH')=='1' else None,
+            voice_enabled=os.getenv('DUOLINK_VOICE')=='1',
+            voice_engine_configured=os.getenv('DUOLINK_VOICE_ENGINE_CONFIGURED')=='1',
+            voice_directory=Path(os.environ['DUOLINK_VOICE_DIRECTORY']) if os.getenv('DUOLINK_VOICE_DIRECTORY') else None,
         )
 
 
-def create_app(settings: Settings | None = None, *, ollama_responder: Responder | None = None, session_verifier:SessionVerifier|None=None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, ollama_responder: Responder | None = None, session_verifier:SessionVerifier|None=None, allow_development_voice:bool=False) -> FastAPI:
     settings = settings or Settings.from_environment()
     bridge = OllamaBridge(settings.ollama_model, ollama_responder) if settings.dev_ollama else None
 
@@ -74,6 +80,9 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
                 cleanup.push_async_callback(bridge.close)
             application.state.repository = MediaRepository(settings.database_path, journal_mode=settings.journal_mode)
             application.state.session_verifier=session_verifier
+            if settings.voice_enabled:
+                from app.voice.repository import VoiceRepository
+                application.state.voice=VoiceRepository(application.state.repository, settings.voice_directory or settings.database_path.parent/'voice')
             if settings.firebase_project_id and session_verifier is None:
                 from app.media_api.firebase_gateway import FirebaseGateway
                 firebase=FirebaseGateway(settings.firebase_project_id,application.state.repository)
@@ -99,7 +108,7 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
     @app.middleware('http')
     async def private_browser_cache(request:Request,call_next):
         response=await call_next(request)
-        if request.url.path=='/api/assets' or request.url.path.startswith(('/api/assets/','/api/admin/media/','/api/auth/','/api/media-review/')):
+        if request.url.path=='/api/assets' or request.url.path.startswith(('/api/assets/','/api/admin/media/','/api/auth/','/api/media-review/','/api/voice/')):
             response.headers['Cache-Control']='private, no-store'
             previous=response.headers.get('Vary','')
             response.headers['Vary']=(previous+', ' if previous else '')+'Cookie, Authorization'
@@ -211,6 +220,14 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
 
     async def admin_actor(request:Request):
         return await MediaAccess(request.app.state.repository,request.app.state.session_verifier).session(request,capability='media:admin')
+
+    from app.voice.api import voice_router
+    from app.voice.body_limit import VoiceBodyLimit
+    app.add_middleware(VoiceBodyLimit)
+    # DEVELOPMENT_CONFIRMED is never B message/ownership verification.
+    # Only a validation factory may explicitly enable its synthetic synthesis flow.
+    app.include_router(voice_router(browser_actor, enabled=settings.voice_enabled,
+        engine_configured=settings.voice_engine_configured and allow_development_voice))
 
     @app.get('/api/auth/session')
     def browser_session(actor=Depends(browser_actor)):

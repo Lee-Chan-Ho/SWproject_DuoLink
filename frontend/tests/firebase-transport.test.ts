@@ -5,6 +5,13 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 const never = () => new Promise<string>(() => {});
 
+it('buffers private WAV under its audio limit while retaining the smaller JSON limit', async () => {
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(new Response(new Uint8Array(3*1024*1024),{headers:{'Content-Type':'audio/wav'}}))
+    .mockResolvedValueOnce(new Response('too large',{headers:{'Content-Type':'audio/wav','Content-Length':String(11*1024*1024)}})));
+  expect((await (await requestWithDeadline('/api/voice/jobs/one/content','GET',undefined,async ()=>'opaque')).blob()).size).toBe(3*1024*1024);
+  await expect(requestWithDeadline('/api/voice/jobs/two/content','GET',undefined,async ()=>'opaque')).rejects.toMatchObject({code:'RESPONSE_BYTES_LIMIT'});
+});
+
 it('limits stalled token acquisition without dispatching a write or treating it as uncertain', async () => {
   const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher);
   const result = requestWithDeadline('/api/media-review/decisions', 'POST', { review_id: 'same-id' }, never);

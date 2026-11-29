@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 import sqlite3
 from dataclasses import replace
 
@@ -42,12 +44,15 @@ def register_and_commit(client):
 def test_single_root_real_routes_openapi_and_state(tmp_path):
     app = root(tmp_path)
     a,b = operations(media_factory(settings(tmp_path))),operations(game_factory(tmp_path/'unused.sqlite3'))
-    assert len(a)==26 and len(b)==5 and not a&b and operations(app)==a|b
+    baseline={tuple(item) for item in json.loads((Path(__file__).resolve().parents[1]/'tests_support/api_baseline.json').read_text())}
+    voice={item for item in a if item[1].startswith('/api/voice/')}
+    assert len(a-voice)==26 and len(voice)==8 and len(b)==5 and not a&b and operations(app)==a|b
+    assert (a-voice)|b==baseline
     assert not any(isinstance(r,Mount) for r in app.routes)
     assert sum(getattr(r,'path',None)=='/docs' for r in app.routes)==1
     with TestClient(app) as client:
         assert client.get('/api/health').status_code==200 and client.get('/health').status_code==200
-        assert app.state.ready and all(hasattr(app.state,k) for k in GAME_STATE+MEDIA_STATE if k!='uploads')
+        assert app.state.ready and all(hasattr(app.state,k) for k in GAME_STATE+MEDIA_STATE if k not in {'uploads','voice'})
         assert app.state.game_store.path != app.state.repository.path
         assert app.state.composer.registry.model_lock_sha256
         assert client.get('/openapi.json').json()['paths'].keys()==app.openapi()['paths'].keys()

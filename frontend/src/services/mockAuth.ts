@@ -25,9 +25,9 @@ export function loginMock(email: string, password: string): MockAccount {
 export function logoutMock() { sessionStorage.removeItem(mockSessionKey); sessionStorage.removeItem(mockExpiryKey); }
 export function canReview(account: MockAccount | null) { return account?.role === 'ADMIN' || account?.role === 'REVIEWER'; }
 export function canVisit(account: MockAccount | null, path: string) {
-  return !!account && (['/game', '/assets', '/account'].includes(path) || (path === '/review' && canReview(account)) || (path === '/admin' && account.role === 'ADMIN'));
+  return !!account && (['/game', '/assets', '/account'].includes(path) || (path === '/review' && canReview(account)) || (['/admin','/admin/audit'].includes(path) && account.role === 'ADMIN'));
 }
-export function landing(account: MockAccount) { return account.role === 'ADMIN' ? '/admin' : account.role === 'REVIEWER' ? '/review' : '/game'; }
+export function landing(account: MockAccount) { return account.role === 'REVIEWER' ? '/review' : '/game'; }
 
 /** Isolate preview accounts' game archives without treating them as authenticated identities. */
 export function accountStorage(account: MockAccount): Storage {

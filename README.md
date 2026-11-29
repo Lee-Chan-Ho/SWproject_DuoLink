@@ -5,7 +5,7 @@
 - API 진입점: `backend/app/main.py`.
 - 설치 기준: Python **3.13.2**, `backend/pyproject.toml` 및 변경하지 않은 `backend/uv.lock`.
 - 프런트엔드: 기존 역할 A React 소스와 공개 개발 자산 보존. Node **>=24.15.0 <25**와 기존 npm lock 사용.
-- 실제 B 게임 API용 React HTTP adapter는 후속 작업입니다. 기존 mock/Ollama/Firebase 개발 화면과 제안 game 계약을 제품의 실제 연결 완료로 해석하지 않습니다.
+- 실제 B 게임은 명시적 backend 모드에서 연결됩니다. [로컬 실행 안내](docs/FRONTEND_BACKEND_LOCAL.md)를 따릅니다. Firebase 화면의 게임은 기존 Mock이며 B 소유권과 자동 연결하지 않습니다.
 - Ollama와 ComfyUI는 독립 서비스입니다. API 시작 시 이미지 생성·업로드 worker를 자동 실행하지 않습니다.
 
 ## 설치 및 실행
@@ -33,3 +33,8 @@ npm run build
 ```
 
 백엔드는 tests_game 340개, tests_media 191개, tests_integration 18개와 별도 tests_product 설정 시험을 실행합니다. 기록·임시 DB·합성 fixture는 무시되는 `.local` 또는 지정한 외부 출력 경로에만 생성합니다. 실제 Firebase/S3/개인 미디어를 사용하는 도구는 명시적 운영 설정과 권한이 있는 경우에만 실행합니다.
+## 역할 A 후속 미디어·음성 기반
+
+이미지 가져오기, 자산 승인 탭, 관리자 원본 접근 이력, 비공개 음성 프로필/작업/취소/삭제 및 기존 단일 TTS 큐 adapter를 통합합니다. [역할 A 체크포인트](docs/FRONTEND_CHECKPOINT.md)와 [후속 개발 기록](experiments/a-followup-code-2026-11-29.md), [Voice 개발 계약](contracts/voice-api.md), [격리 엔진 안내](voice-engine/README.md)를 확인합니다.
+
+API는 하나의 루트 FastAPI이며 게임/미디어 DB를 분리합니다. Voice API와 엔진 설정은 기본 OFF이며 모델/worker는 자동 실행하지 않습니다. DEVELOPMENT_CONFIRMED는 B의 확정 대사/소유권 검증이 아니므로 제품 합성은 차단됩니다. 실제 B 화면에 복제 음성 hook이나 local_b_* 미디어 context를 연결하지 않습니다. 실제 이미지 생성·Firebase 게임 소유권·실제 음성 복제는 후속 승인 범위입니다.

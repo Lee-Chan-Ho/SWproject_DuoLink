@@ -3,7 +3,8 @@ import { firebaseRequest, firebaseImage } from './firebaseAuth';
 
 const owner = z.object({ asset_version: z.number().int(), quality_status: z.string(), visibility: z.string(),
   share_approved: z.boolean(), reuse_scope: z.string(), sync_status: z.string(), label: z.string(),
-  generation: z.object({ workflow_id: z.string(), workflow_version: z.string(), parameters: z.record(z.string(), z.unknown()), template_sha256: z.string() }).nullable() });
+  generation: z.object({ workflow_id: z.string(), workflow_version: z.string(), parameters: z.record(z.string(), z.unknown()), template_sha256: z.string() }).nullable(),
+  imported_generation: z.object({ run_id: z.string(), workflow_sha256: z.string(), image_sha256: z.string(), model_hashes: z.record(z.string(),z.string()), parameters: z.record(z.string(),z.unknown()) }).nullable().optional() });
 const asset = z.object({ asset_id: z.string(), purpose: z.string(), width: z.number(), height: z.number(), style_id: z.string(),
   content_path: z.string().nullable().optional(), owner: owner.optional(), version: z.number().optional(), quality_status: z.string().optional(),
   lifecycle: z.string().optional(), visibility: z.string().optional(), owner_status: z.string().optional(), context_id: z.string().nullable().optional() });

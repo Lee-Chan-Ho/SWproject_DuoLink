@@ -3,13 +3,22 @@ import type { GameStore } from '../../state/gameStore';
 import { VoicePreferencesStore } from '../../state/voicePreferences';
 import { BrowserSpeechDriver } from './browserSpeech';
 import { TtsController } from './TtsController';
+import { CloningSpeechDriver } from './CloningSpeechDriver';
+import type { ServerVoiceProfile, VoiceClient } from './serverVoice';
 
-export function useGameVoice(store: GameStore, scopedStorage?: Storage) {
+export function useGameVoice(store: GameStore, scopedStorage?: Storage, cloneClient?: VoiceClient, cloneProfile?: ServerVoiceProfile | null, cloneEnabled = false) {
   const [runtime] = useState(() => {
     let storage = scopedStorage;
     try { storage ??= window.localStorage; } catch { /* Preferences remain available for this page. */ }
-    return { preferences: new VoicePreferencesStore(storage), controller: new TtsController(new BrowserSpeechDriver()) };
+    const browser = new BrowserSpeechDriver(), driver = cloneClient ? new CloningSpeechDriver(browser, cloneClient) : browser;
+    return { preferences: new VoicePreferencesStore(storage), controller: new TtsController(driver), driver };
   });
+  useEffect(() => {
+    if (runtime.driver instanceof CloningSpeechDriver) {
+      runtime.driver.configure(cloneProfile ?? null, cloneEnabled);
+      runtime.controller.stopSpeaker('PLAYER'); runtime.controller.refreshVoices();
+    }
+  }, [runtime, cloneProfile?.profile_id, cloneProfile?.version, cloneEnabled]);
   useEffect(() => {
     const { preferences, controller } = runtime;
     controller.updateSettings(preferences.getSnapshot());

@@ -3,8 +3,10 @@ import { VoicePreferencesStore, type VoicePreferences } from '../../state/voiceP
 import { TtsController } from '../../services/voice/TtsController';
 import type { VoiceProfileControls } from '../../services/voice/useVoiceProfile';
 import { VoiceRecordingPanel } from './VoiceRecordingPanel';
+import { ServerVoicePanel } from './ServerVoicePanel';
+import type { ServerVoiceControls } from '../../services/voice/useServerVoice';
 
-export function VoiceSettings({ preferences, controller, onClose, profile }: { preferences: VoicePreferencesStore; controller: TtsController; onClose(): void; profile?: VoiceProfileControls }) {
+export function VoiceSettings({ preferences, controller, onClose, profile, serverVoice }: { preferences: VoicePreferencesStore; controller: TtsController; onClose(): void; profile?: VoiceProfileControls; serverVoice?: ServerVoiceControls }) {
   const [view, setView] = useState<'settings' | 'recording'>('settings');
   const settings = useSyncExternalStore(preferences.subscribe, preferences.getSnapshot);
   const voice = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
@@ -29,7 +31,8 @@ export function VoiceSettings({ preferences, controller, onClose, profile }: { p
     <p className="voice-description">음성이 재생되지 않아도 텍스트 대화는 계속할 수 있습니다.</p>
     {profile && <section className="voice-profile-settings"><h3>내 음성</h3><p>{profile.profile ? '녹음 샘플이 저장되어 있습니다.' : '먼저 내 목소리를 녹음해 샘플을 준비하세요.'}</p>
       <button type="button" className="secondary-button" onClick={() => setView('recording')}>내 음성 녹음·관리</button>
-      <p className="voice-engine-note">클로닝 엔진 연결 전입니다. 채팅의 내 음성 사용 요청을 저장할 수 있으며, 실제 재생에는 기본 TTS를 사용합니다.</p></section>}
+      <p className="voice-engine-note">내 음성은 서버 등록과 엔진 준비 이후 플레이어 대사에 적용합니다. 준비 전이나 합성 실패 시 기본 TTS 설정을 따릅니다.</p></section>}
+    {profile && serverVoice?.available && <ServerVoicePanel local={profile} server={serverVoice} />}
     </>}
   </dialog>;
 }

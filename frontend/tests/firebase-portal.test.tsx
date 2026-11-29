@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import type { User } from 'firebase/auth';
 import { FirebasePortal } from '../src/FirebasePortal';
 import { firebaseLogout, loadFirebaseSession } from '../src/services/firebaseAuth';
@@ -35,18 +35,68 @@ it('returns from review to the previous account page while keeping the Firebase 
   vi.mocked(loadFirebaseSession).mockResolvedValueOnce({ uid: 'first', role: 'REVIEWER', expires_at: Date.now() / 1000 + 3600 });
   history.replaceState(null, '', '/account'); render(<FirebasePortal />);
   await screen.findByRole('heading', { name: '내 계정', level: 1 });
-  fireEvent.click(screen.getByRole('link', { name: '품질 검토' }));
+  fireEvent.click(screen.getByRole('link', { name: '관리 화면' }));
   fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }));
   expect(await screen.findByRole('heading', { name: '내 계정', level: 1 })).toBeTruthy();
   expect(window.location.pathname).toBe('/account'); expect(firebaseLogout).not.toHaveBeenCalled();
 });
 
-it('returns direct review visits to the administrator home without signing out', async () => {
+it('returns direct review visits to the user screen without signing out', async () => {
   vi.mocked(loadFirebaseSession).mockResolvedValueOnce({ uid: 'first', role: 'ADMIN', expires_at: Date.now() / 1000 + 3600 });
   history.replaceState(null, '', '/review'); render(<FirebasePortal />);
   fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }));
+  expect(await screen.findByRole('button', { name: /새로운 이야기 시작/ })).toBeTruthy();
+  expect(window.location.pathname).toBe('/game'); expect(firebaseLogout).not.toHaveBeenCalled();
+});
+
+it('lands an administrator on the user screen and switches to management and back in the same login', async () => {
+  vi.mocked(loadFirebaseSession).mockResolvedValueOnce({ uid: 'first', role: 'ADMIN', expires_at: Date.now() / 1000 + 3600 });
+  history.replaceState(null, '', '/login'); render(<FirebasePortal />);
+  await screen.findByRole('button', { name: /새로운 이야기 시작/ });
+  expect(window.location.pathname).toBe('/game');
+  const mainMenu = within(screen.getByRole('navigation', { name: '계정 메뉴' }));
+  expect(mainMenu.queryByRole('link', { name: '내 자산' })).toBeNull();
+  expect(mainMenu.queryByRole('link', { name: '품질 검토' })).toBeNull();
+  expect(screen.getByRole('link', { name: '사용자 화면' }).getAttribute('aria-current')).toBe('page');
+  fireEvent.click(screen.getByRole('link', { name: '관리 화면' }));
   expect(await screen.findByRole('heading', { name: '관리자 자산 조회' })).toBeTruthy();
-  expect(window.location.pathname).toBe('/admin'); expect(firebaseLogout).not.toHaveBeenCalled();
+  expect(window.location.pathname).toBe('/admin');
+  const managementMenu = within(screen.getByRole('navigation', { name: '관리 화면 메뉴' }));
+  expect(managementMenu.getByRole('link', { name: '자산 관리' })).toBeTruthy();
+  expect(managementMenu.getByRole('link', { name: '품질 검토' })).toBeTruthy();
+  fireEvent.click(managementMenu.getByRole('link', { name: '원본 접근 이력' }));
+  expect(await screen.findByRole('heading', { name: '관리자 원본 접근 이력', level: 1 })).toBeTruthy();
+  expect(window.location.pathname).toBe('/admin/audit');
+  expect(screen.getByRole('link', { name: '관리 화면' }).getAttribute('aria-current')).toBe('page');
+  fireEvent.click(screen.getByRole('link', { name: '사용자 화면' }));
+  await screen.findByRole('button', { name: /새로운 이야기 시작/ });
+  expect(window.location.pathname).toBe('/game');
+  expect(loadFirebaseSession).toHaveBeenCalledTimes(1); expect(firebaseLogout).not.toHaveBeenCalled();
+});
+
+it('groups personal assets under account navigation while retaining the authenticated session', async () => {
+  render(<FirebasePortal />);
+  await screen.findByRole('button', { name: /새로운 이야기 시작/ });
+  expect(screen.queryByRole('link', { name: '계정 화면' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '계정 화면 열기' }));
+  await screen.findByRole('heading', { name: '내 계정', level: 1 });
+  const menu = within(screen.getByRole('navigation', { name: '계정 화면 메뉴' }));
+  fireEvent.click(menu.getByRole('link', { name: '내 자산' }));
+  expect(await screen.findByRole('heading', { name: '내 자산', level: 1 })).toBeTruthy();
+  expect(window.location.pathname).toBe('/assets');
+  expect(screen.getByRole('button', { name: '계정 화면 열기' }).getAttribute('aria-current')).toBe('page');
+  fireEvent.click(screen.getByRole('link', { name: '계정 정보' }));
+  await screen.findByRole('heading', { name: '내 계정', level: 1 });
+  expect(firebaseLogout).not.toHaveBeenCalled();
+});
+
+it('keeps management hidden and forbidden for a general user', async () => {
+  history.replaceState(null, '', '/admin'); render(<FirebasePortal />);
+  expect(await screen.findByRole('heading', { name: '이 화면에 접근할 수 없습니다.' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: '관리 화면' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '내 화면으로' }));
+  await screen.findByRole('button', { name: /새로운 이야기 시작/ });
+  expect(window.location.pathname).toBe('/game');
 });
 
 it('replaces the runtime on account change without carrying the previous draft or archive', async () => {
