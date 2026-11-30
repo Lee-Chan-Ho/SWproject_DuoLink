@@ -32,7 +32,7 @@ class GameCors:
 
 
 def create_app(database_path=None, scenario_path=None, *, story_mode=None, provider=None,
-               media_settings=None, session_verifier=None, allow_development_voice=False):
+               media_settings=None, session_verifier=None, allow_development_voice=False, enable_final_api=None):
     database_path = Path(database_path).expanduser().resolve() if database_path is not None else get_database_path()
     media_settings = media_settings or media_settings_from_environment()
     validate_app_paths(database_path, media_settings)
@@ -41,7 +41,7 @@ def create_app(database_path=None, scenario_path=None, *, story_mode=None, provi
         (database_path.exists() and media_settings.database_path.exists() and database_path.samefile(media_settings.database_path))):
         raise ValueError('Game and media databases must be separate')
     game = create_game_app(database_path, scenario_path,
-                           story_mode=story_mode, provider=provider)
+                           story_mode=story_mode, provider=provider,enable_final_api=enable_final_api)
     media = create_media_app(media_settings, session_verifier=verifier,
                              allow_development_voice=allow_development_voice)
     # FastAPI 0.165 retains included routers lazily; keep them, excluding only

@@ -1,6 +1,6 @@
 """Declarative scenario format v1. Conditions are data, never executable code."""
 from typing import Annotated, Literal
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, StringConstraints, model_validator, model_serializer
 from app.schemas.game import StrictModel
 
 Id = Annotated[str, StringConstraints(pattern=r'^[a-z][a-z0-9_]{0,63}$')]
@@ -117,7 +117,11 @@ class EndingConfig(StrictModel):
     conditions: Conditions
 
 
+from app.schemas.final_policy import FinalPolicy
+
+
 class ScenarioBundle(StrictModel):
+    final_policy: FinalPolicy | None = None
     world: WorldConfig
     characters: list[CharacterConfig] = Field(min_length=1)
     locations: list[LocationConfig] = Field(min_length=1)
@@ -204,3 +208,9 @@ class ScenarioBundle(StrictModel):
             if not target or not target.statuses or not set(target.statuses) <= required_statuses[e.ending_id]:
                 raise ValueError(f'ending relationship constraint invalid: {e.ending_id}')
         return self
+
+    @model_serializer(mode='wrap')
+    def serialize_compatible(self,handler):
+        data=handler(self)
+        if self.final_policy is None:data.pop('final_policy',None)
+        return data

@@ -11,7 +11,7 @@ const retryable = new Set(['STORY_AI_INVALID_RESPONSE', 'STORY_AI_UNAVAILABLE', 
 export class BackendGameApi implements GameApi {
   readonly mode = 'backend' as const;
   private creating = false;
-  private readonly archive: BackendSessionStorage;
+  protected readonly archive: BackendSessionStorage;
   // Two bounded 180s model calls (including one repair) + transport margin.
   constructor(private readonly fetcher: typeof fetch = fetch, storage = tabStorage(), private readonly turnTimeout = 370_000) {
     this.archive = new BackendSessionStorage(storage);
@@ -22,12 +22,12 @@ export class BackendGameApi implements GameApi {
   selectSession(id: string) { this.archive.select(id); }
   pendingRequest(id: string) { return this.archive.pending(id); }
   discardPending(id: string, request: TurnRequest) { this.archive.clearPending(id, request); }
-  private parse<T>(schema: z.ZodType<T>, value: unknown): T {
+  protected parse<T>(schema: z.ZodType<T>, value: unknown): T {
     const parsed = schema.safeParse(value);
     if (!parsed.success) throw new GameApiError('CONTRACT_MISMATCH', '게임 응답 규격을 확인하지 못했습니다.', false);
     return parsed.data;
   }
-  private async request(path: string, method = 'GET', body?: unknown, sessionId?: string) {
+  protected async request(path: string, method = 'GET', body?: unknown, sessionId?: string) {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (sessionId) headers.Authorization = 'Bearer ' + this.archive.read(sessionId).session_token;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -48,24 +48,24 @@ export class BackendGameApi implements GameApi {
     return value;
   }
   async health() { return this.parse(z.strictObject({ status: z.literal('ok'), service: z.literal('duolink-backend'), version: z.string() }), await this.request('/health')); }
-  async createSession(worldId: string, requestId: string) {
+  async createSession(worldId: string, requestId: string, profile?: unknown) {
     if (this.creating) throw new GameApiError('CREATE_IN_PROGRESS', '새 게임 생성 중입니다.', false);
-    if (worldId !== 'director_demo') throw new GameApiError('WORLD_NOT_FOUND', '개발 시나리오를 확인해 주세요.', false);
+    if (!['director_demo','duolink_final'].includes(worldId)) throw new GameApiError('WORLD_NOT_FOUND', '개발 시나리오를 확인해 주세요.', false);
     identifier.parse(requestId); this.creating = true;
     try {
-      const value = this.parse(backendCreateSchema, await this.request('/sessions', 'POST', { world_id: worldId }));
+      const value = this.parse(backendCreateSchema, await this.request('/sessions', 'POST', { world_id: worldId, ...(profile === undefined ? {} : { profile }) }));
       const snapshot = backendSnapshot(value.state, [], requestId);
       if (value.state.world_id !== worldId || value.state.state_version !== 0) throw new GameApiError('CONTRACT_MISMATCH', '', false);
       this.archive.create(value.state.session_id, value.session_token); return snapshot;
     } finally { this.creating = false; }
   }
-  private async state(id: string) {
+  protected async state(id: string) {
     identifier.parse(id);
     const state = this.parse(backendStateSchema, await this.request(`/sessions/${id}`, 'GET', undefined, id));
     if (state.session_id !== id) throw new GameApiError('CONTRACT_MISMATCH', '', false);
     return state;
   }
-  private async page(id: string, before?: string) {
+  protected async page(id: string, before?: string) {
     identifier.parse(id);
     if (before !== undefined && (!/^[1-9][0-9]*$/.test(before) || !Number.isSafeInteger(Number(before))))
       throw new GameApiError('INVALID_CURSOR', '기록 위치를 확인해 주세요.', false);

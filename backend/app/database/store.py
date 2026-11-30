@@ -12,6 +12,7 @@ from uuid import uuid4
 from app.schemas.common import TurnRequest
 from app.schemas.game import ChatMessage, GameState, StoredMessage, TurnResult
 from app.schemas.story_ai import MemoryFact, StoredMemory
+from app.schemas.state_codec import restore_state
 
 
 class SessionNotFound(Exception):
@@ -123,7 +124,7 @@ class GameStore:
 
     def create_session(self, initial_state: GameState) -> tuple[GameState, str]:
         # Always generate server-side credentials and session ID.
-        state = GameState.model_validate(initial_state.model_dump() | {
+        state = restore_state(initial_state.model_dump() | {
             'session_id': uuid4().hex, 'state_version': 0})
         token = secrets.token_urlsafe(32)
         now = utc_now()
@@ -134,7 +135,7 @@ class GameStore:
 
     def get_state(self, session_id: str, token: str) -> GameState:
         with self.connection() as db:
-            return GameState.model_validate_json(self._authorized(db, session_id, token)['state_json'])
+            return restore_state(self._authorized(db, session_id, token)['state_json'])
 
     def list_messages(self, session_id: str, token: str, limit=30, before_id=None) -> list[StoredMessage]:
         if not 1 <= limit <= 100:
@@ -166,7 +167,7 @@ class GameStore:
                 return prior
             if row['state_version'] != request.expected_state_version:
                 raise StateConflict()
-            state = GameState.model_validate_json(row['state_json'])
+            state = restore_state(row['state_json'])
             if state.story.ending_id:
                 raise SessionEnded()
             return state
@@ -210,10 +211,10 @@ class GameStore:
                 return prior
             if row['state_version'] != request.expected_state_version:
                 raise StateConflict()
-            old = GameState.model_validate_json(row['state_json'])
+            old = restore_state(row['state_json'])
             if old.story.ending_id:
                 raise SessionEnded()
-            state = GameState.model_validate(approved_state.model_dump())
+            state = restore_state(approved_state.model_dump())
             reply = ChatMessage.model_validate(reply.model_dump())
             if (state.session_id != session_id or state.world_id != old.world_id
                 or state.scenario_version != old.scenario_version
@@ -230,6 +231,9 @@ class GameStore:
                     message.character_id, message.content, now))
                 messages.append(StoredMessage(**message.model_dump(), message_id=cursor.lastrowid,
                                               turn_id=request.request_id, created_at=now))
+            if state.world_id=='duolink_final':
+                for key,source in state.final_story.disclosure_sources.items():
+                    if source==request.request_id:state.final_story.disclosure_message_ids[key]=messages[0].message_id
             for candidate in memories or []:
                 fact = MemoryFact.model_validate(candidate.model_dump())
                 if fact.content not in request.message:

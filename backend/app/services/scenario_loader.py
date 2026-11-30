@@ -28,6 +28,7 @@ def read_json(path: Path):
 
 def fingerprint(bundle: ScenarioBundle) -> str:
     data = bundle.model_dump(mode='json')
+    if data.get('final_policy') is None: data.pop('final_policy', None)
     # Keep original fingerprints for scenarios authored before optional policies.
     for event in data['events']:
         for outcome in event['outcomes']:
@@ -51,7 +52,11 @@ class ScenarioRegistry:
                     continue
                 try:
                     raw = {k: read_json(version_dir / f'{k}.json') for k in ('world', 'characters', 'locations', 'events', 'endings')}
+                    policy=version_dir/'story_policy.json'
+                    if policy.exists(): raw['final_policy']=read_json(policy)
                     bundle = ScenarioBundle.model_validate(raw)
+                    from app.services.final_validation import validate_final_bundle
+                    validate_final_bundle(bundle)
                     w = bundle.world
                     if scenario_dir.name != w.scenario_id or version_dir.name != str(w.scenario_version):
                         raise ValueError('directory and scenario identity/version mismatch')
@@ -76,18 +81,27 @@ class ScenarioRegistry:
         bundle = self.get(state.world_id, state.scenario_version)
         if state.scenario_digest is not None and fingerprint(bundle) != state.scenario_digest:
             raise ScenarioUnavailable('scenario version content changed')
+        try:
+            from app.services.final_validation import validate_final_state
+            validate_final_state(bundle,state)
+        except ValueError as exc:
+            raise ScenarioUnavailable('invalid stored final state') from exc
         return bundle
 
-    def initial_state(self, scenario_id: str) -> GameState:
+    def initial_state(self, scenario_id: str, *, profile=None) -> GameState:
         bundle = self.get(scenario_id)
         w = bundle.world
-        return GameState(session_id='template', world_id=w.scenario_id,
+        state = GameState(session_id='template', world_id=w.scenario_id,
                          scenario_version=w.scenario_version, scenario_digest=fingerprint(bundle),
                          scene=Scene(location_id=w.initial_location_id, character_id=w.initial_character_id),
                          story=Story(active_event_id=w.initial_event_id, event_status={
                              e.event_id: 'ACTIVE' if e.event_id == w.initial_event_id else 'LOCKED' for e in bundle.events}),
                          relationships={c.character_id: Relationship(affection=c.initial_affection, trust=c.initial_trust)
                                         for c in bundle.characters})
+        if bundle.final_policy is not None:
+            from app.schemas.final_state import FinalGameState,FinalRuntime
+            return FinalGameState(**state.model_dump(),final_story=FinalRuntime(profile=profile))
+        return state
 
 
 def main():

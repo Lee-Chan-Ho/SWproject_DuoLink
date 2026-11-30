@@ -1,0 +1,734 @@
+[
+  {
+    "event_id": "event_01_first_meeting",
+    "title": "첫 만남",
+    "description": "저기... 혹시 이번 교양 수업 3조 맞으세요?",
+    "allowed_locations": [
+      "loc_classroom"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [],
+    "outcomes": [
+      {
+        "outcome_id": "good_impression",
+        "description": "good_impression"
+      },
+      {
+        "outcome_id": "ordinary_impression",
+        "description": "ordinary_impression"
+      },
+      {
+        "outcome_id": "bad_impression",
+        "description": "bad_impression"
+      }
+    ]
+  },
+  {
+    "event_id": "event_02_team_agreement",
+    "title": "팀 프로젝트 약속",
+    "description": "다음 주까지 주제를 정해야 하는데, 언제 시간 괜찮으세요?",
+    "allowed_locations": [
+      "loc_classroom",
+      "loc_campus"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_01_first_meeting"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "cooperative",
+        "description": "cooperative"
+      },
+      {
+        "outcome_id": "ordinary",
+        "description": "ordinary"
+      },
+      {
+        "outcome_id": "failed",
+        "description": "failed"
+      }
+    ]
+  },
+  {
+    "event_id": "event_03_first_project",
+    "title": "첫 과제 준비",
+    "description": "저 주제 몇 개 생각해 왔는데, 같이 한번 볼래요?",
+    "allowed_locations": [
+      "loc_library",
+      "loc_cafe"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_02_team_agreement"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "cooperative",
+        "description": "cooperative"
+      },
+      {
+        "outcome_id": "ordinary",
+        "description": "ordinary"
+      },
+      {
+        "outcome_id": "one_sided",
+        "description": "one_sided"
+      }
+    ]
+  },
+  {
+    "event_id": "event_04_project_crisis",
+    "title": "발표를 앞둔 위기",
+    "description": "자료를 수정하다 보니까 디자인 부분을 거의 다시 만들어야 할 것 같아요.",
+    "allowed_locations": [
+      "loc_library"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_03_first_project"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "supported",
+        "description": "supported"
+      },
+      {
+        "outcome_id": "practical_solution",
+        "description": "practical_solution"
+      },
+      {
+        "outcome_id": "indifferent",
+        "description": "indifferent"
+      },
+      {
+        "outcome_id": "blamed",
+        "description": "blamed"
+      }
+    ]
+  },
+  {
+    "event_id": "event_05_presentation",
+    "title": "프로젝트 발표",
+    "description": "드디어 끝났네요. 한 달 동안 정말 고생 많았어요.",
+    "allowed_locations": [
+      "loc_classroom"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_04_project_crisis"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "successful",
+        "description": "successful"
+      },
+      {
+        "outcome_id": "ordinary",
+        "description": "ordinary"
+      },
+      {
+        "outcome_id": "unsatisfactory",
+        "description": "unsatisfactory"
+      }
+    ]
+  },
+  {
+    "event_id": "event_06_personal_meeting",
+    "title": "과제 이후의 만남",
+    "description": "이번 주에 학교 축제 하는 거 알아? 혹시 구경 갈 생각 있어?",
+    "allowed_locations": [
+      "loc_festival",
+      "loc_cafe",
+      "loc_park"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_05_presentation"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "met",
+        "description": "met"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      },
+      {
+        "outcome_id": "skipped",
+        "description": "skipped"
+      }
+    ]
+  },
+  {
+    "event_id": "event_07_feelings",
+    "title": "서로의 마음",
+    "description": "넌 어떤 사람이랑 연애하고 싶어?",
+    "allowed_locations": [
+      "loc_cafe",
+      "loc_park"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_06_personal_meeting"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "ordinary",
+        "description": "ordinary"
+      },
+      {
+        "outcome_id": "not_disclosed",
+        "description": "not_disclosed"
+      }
+    ]
+  },
+  {
+    "event_id": "event_08_confession",
+    "title": "고백 기회",
+    "description": "요즘 너랑 있으면 시간이 정말 빨리 가는 것 같아.",
+    "allowed_locations": [
+      "loc_cafe",
+      "loc_campus",
+      "loc_park"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_07_feelings"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "accepted",
+        "description": "accepted"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      },
+      {
+        "outcome_id": "deferred",
+        "description": "deferred"
+      },
+      {
+        "outcome_id": "skipped",
+        "description": "skipped"
+      }
+    ]
+  },
+  {
+    "event_id": "event_09_job_offer",
+    "title": "취업 합격 소식",
+    "description": "나 전에 지원했던 디자인 회사 있잖아. 거기 합격했어.",
+    "allowed_locations": [
+      "loc_cafe"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_08_confession"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "supported",
+        "description": "supported"
+      },
+      {
+        "outcome_id": "ordinary",
+        "description": "ordinary"
+      },
+      {
+        "outcome_id": "opposed",
+        "description": "opposed"
+      }
+    ]
+  },
+  {
+    "event_id": "event_10_future_plans",
+    "title": "서로 다른 계획",
+    "description": "너는 졸업하면 어떻게 할 생각이야?",
+    "allowed_locations": [
+      "loc_cafe",
+      "loc_campus"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_09_job_offer"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "respectful",
+        "description": "respectful"
+      },
+      {
+        "outcome_id": "uncertain",
+        "description": "uncertain"
+      },
+      {
+        "outcome_id": "disagreement",
+        "description": "disagreement"
+      }
+    ]
+  },
+  {
+    "event_id": "event_11_relationship_crisis",
+    "title": "관계의 위기",
+    "description": "우리 둘 다 괜찮을 방법은 없을까?",
+    "allowed_locations": [
+      "loc_cafe",
+      "loc_park"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_10_future_plans"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "mutual_agreement",
+        "description": "mutual_agreement"
+      },
+      {
+        "outcome_id": "partial_agreement",
+        "description": "partial_agreement"
+      },
+      {
+        "outcome_id": "unresolved_conflict",
+        "description": "unresolved_conflict"
+      },
+      {
+        "outcome_id": "trust_damaged",
+        "description": "trust_damaged"
+      },
+      {
+        "outcome_id": "friend_support",
+        "description": "friend_support"
+      },
+      {
+        "outcome_id": "breakup",
+        "description": "breakup"
+      }
+    ]
+  },
+  {
+    "event_id": "event_12_graduation",
+    "title": "졸업식",
+    "description": "학사복 입으니까 진짜 졸업하는 기분이다.",
+    "allowed_locations": [
+      "loc_campus"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_11_relationship_crisis"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "ordinary",
+        "description": "ordinary"
+      }
+    ]
+  },
+  {
+    "event_id": "event_13_last_campus",
+    "title": "마지막 캠퍼스",
+    "description": "우리 처음 만났던 강의실 기억나?",
+    "allowed_locations": [
+      "loc_campus",
+      "loc_classroom"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_12_graduation"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "meaningful",
+        "description": "meaningful"
+      },
+      {
+        "outcome_id": "ordinary",
+        "description": "ordinary"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      }
+    ]
+  },
+  {
+    "event_id": "event_14_after_graduation",
+    "title": "앞으로의 우리",
+    "description": "우리 앞으로 어떻게 지내게 될까?",
+    "allowed_locations": [
+      "loc_campus",
+      "loc_park"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_13_last_campus"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "continue_dating",
+        "description": "continue_dating"
+      },
+      {
+        "outcome_id": "parted",
+        "description": "parted"
+      },
+      {
+        "outcome_id": "breakup",
+        "description": "breakup"
+      }
+    ]
+  },
+  {
+    "event_id": "event_15_new_life",
+    "title": "새로운 일상",
+    "description": "회사 다니니까 학교 다닐 때랑은 완전 다르더라.",
+    "allowed_locations": [
+      "loc_cafe",
+      "loc_park",
+      "loc_office"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_14_after_graduation"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "supportive",
+        "description": "supportive"
+      },
+      {
+        "outcome_id": "ordinary",
+        "description": "ordinary"
+      },
+      {
+        "outcome_id": "conflict",
+        "description": "conflict"
+      }
+    ]
+  },
+  {
+    "event_id": "event_16_anniversary",
+    "title": "오래된 약속",
+    "description": "우리 처음 만난 지 벌써 이렇게 오래됐어.",
+    "allowed_locations": [
+      "loc_cafe",
+      "loc_park"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_15_new_life"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "meaningful",
+        "description": "meaningful"
+      },
+      {
+        "outcome_id": "ordinary",
+        "description": "ordinary"
+      },
+      {
+        "outcome_id": "conflict",
+        "description": "conflict"
+      }
+    ]
+  },
+  {
+    "event_id": "event_17_shared_future",
+    "title": "함께하는 미래",
+    "description": "너는 나중에 어떤 삶을 살고 싶어?",
+    "allowed_locations": [
+      "loc_cafe",
+      "loc_park"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_16_anniversary"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "future_agreed",
+        "description": "future_agreed"
+      }
+    ]
+  },
+  {
+    "event_id": "event_18_proposal",
+    "title": "마지막 고백",
+    "description": "앞으로도 좋은 추억 많이 만들었으면 좋겠다.",
+    "allowed_locations": [
+      "loc_park"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_17_shared_future"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "accepted",
+        "description": "accepted"
+      }
+    ]
+  },
+  {
+    "event_id": "sub_01_cafe",
+    "title": "카페 휴식",
+    "description": "카페 휴식; 명시적 선택과 동의를 검증한다.",
+    "allowed_locations": [
+      "loc_cafe"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      }
+    ]
+  },
+  {
+    "event_id": "sub_02_rain",
+    "title": "갑작스러운 소나기",
+    "description": "갑작스러운 소나기; 명시적 선택과 동의를 검증한다.",
+    "allowed_locations": [
+      "loc_campus"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      }
+    ]
+  },
+  {
+    "event_id": "sub_03_dinner",
+    "title": "함께하는 저녁",
+    "description": "함께하는 저녁; 명시적 선택과 동의를 검증한다.",
+    "allowed_locations": [
+      "loc_cafe"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      }
+    ]
+  },
+  {
+    "event_id": "sub_04_photo",
+    "title": "사진 촬영",
+    "description": "사진 촬영; 명시적 선택과 동의를 검증한다.",
+    "allowed_locations": [
+      "loc_campus",
+      "loc_park"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      }
+    ]
+  },
+  {
+    "event_id": "sub_05_exam",
+    "title": "시험공부",
+    "description": "시험공부; 명시적 선택과 동의를 검증한다.",
+    "allowed_locations": [
+      "loc_library"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      }
+    ]
+  },
+  {
+    "event_id": "sub_06_festival",
+    "title": "학교 축제",
+    "description": "학교 축제; 명시적 선택과 동의를 검증한다.",
+    "allowed_locations": [
+      "loc_festival"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_06_personal_meeting"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      }
+    ]
+  },
+  {
+    "event_id": "sub_07_movie",
+    "title": "영화 데이트",
+    "description": "영화 데이트; 명시적 선택과 동의를 검증한다.",
+    "allowed_locations": [
+      "loc_cafe"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      }
+    ]
+  },
+  {
+    "event_id": "sub_08_birthday",
+    "title": "생일 축하",
+    "description": "생일 축하; 명시적 선택과 동의를 검증한다.",
+    "allowed_locations": [
+      "loc_cafe",
+      "loc_park"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_15_new_life"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      }
+    ]
+  },
+  {
+    "event_id": "sub_09_past_love",
+    "title": "과거 연애 이야기",
+    "description": "과거 연애 이야기; 명시적 선택과 동의를 검증한다.",
+    "allowed_locations": [
+      "loc_cafe",
+      "loc_park"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      }
+    ]
+  },
+  {
+    "event_id": "sub_10_night_chat",
+    "title": "늦은 밤 연락",
+    "description": "늦은 밤 연락; 명시적 선택과 동의를 검증한다.",
+    "allowed_locations": [
+      "loc_home"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      }
+    ]
+  },
+  {
+    "event_id": "sub_11_work",
+    "title": "바쁜 직장 생활",
+    "description": "바쁜 직장 생활; 명시적 선택과 동의를 검증한다.",
+    "allowed_locations": [
+      "loc_cafe",
+      "loc_park"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_15_new_life"
+    ],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      }
+    ]
+  },
+  {
+    "event_id": "sub_12_gift",
+    "title": "특별한 선물",
+    "description": "특별한 선물; 명시적 선택과 동의를 검증한다.",
+    "allowed_locations": [
+      "loc_cafe",
+      "loc_park"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [],
+    "outcomes": [
+      {
+        "outcome_id": "shared",
+        "description": "shared"
+      },
+      {
+        "outcome_id": "declined",
+        "description": "declined"
+      }
+    ]
+  }
+]

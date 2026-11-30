@@ -2,9 +2,11 @@
 from pydantic import Field
 
 from app.schemas.game import GameState, StoredMessage, StrictModel
+from app.schemas.final_state import PlayerProfile
 
 
 class CreateSessionRequest(StrictModel):
+    profile: PlayerProfile | None = None
     # world_id selects a registered scenario; server picks the latest version.
     world_id: str = Field(default='test_world', min_length=1, max_length=128)
 

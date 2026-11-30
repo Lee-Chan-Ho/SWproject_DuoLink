@@ -16,7 +16,12 @@ from app.services.mock_turn import MockTurnProcessor
 from app.services.director_turn import DirectorTurnProcessor
 
 
-def create_app(database_path: str | Path | None = None, scenario_path: str | Path | None = None, *, story_mode: str | None = None, provider=None) -> FastAPI:
+def create_app(database_path: str | Path | None = None, scenario_path: str | Path | None = None, *, story_mode: str | None = None, provider=None, enable_final_api=None) -> FastAPI:
+    if enable_final_api is None:
+        import os
+        raw=os.getenv('DUOLINK_FINAL_API','0')
+        if raw not in {'0','1'}:raise ValueError('DUOLINK_FINAL_API must be 0 or 1')
+        enable_final_api=raw=='1'
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.scenarios = ScenarioRegistry(Path(scenario_path) if scenario_path is not None else get_scenario_path())
@@ -49,4 +54,7 @@ def create_app(database_path: str | Path | None = None, scenario_path: str | Pat
     install_error_handlers(app)
     app.include_router(health_router, prefix='/api')
     app.include_router(sessions_router, prefix='/api')
+    if enable_final_api:
+        from app.api.final_sessions import router as final_router
+        app.include_router(final_router,prefix='/api')
     return app

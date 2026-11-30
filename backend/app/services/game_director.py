@@ -61,6 +61,9 @@ def recall(text, memories):
 class GameDirector:
     def apply(self, state, request, bundle, proposal: DirectorProposal, history=(), diagnostics=None):
         """Return a new state and a final reply. Never mutate state or call the DB."""
+        if bundle.final_policy is not None:
+            from app.services.final_director import FinalDirector
+            return FinalDirector().apply(state,request,bundle,proposal,history=history,diagnostics=diagnostics)
         s = state.model_copy(deep=True)
         s.state_version += 1
         if s.story.ending_id:

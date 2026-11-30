@@ -49,21 +49,25 @@ Token = Annotated[str, Depends(session_token)]
              responses=COMMON_ERRORS | {404: {'model': ErrorResponse, 'description': 'Unknown world'}})
 def create_session(body: CreateSessionRequest, response: Response, store: Store, scenarios: Scenarios):
     try:
-        initial = scenarios.initial_state(body.world_id)
+        if body.world_id=='duolink_final' and body.profile is None:
+            raise HTTPException(status_code=422,detail={'code':'PROFILE_REQUIRED','message':'최종 시나리오에는 플레이어 이름이 필요합니다.'})
+        if body.world_id!='duolink_final' and body.profile is not None:
+            raise HTTPException(status_code=422,detail={'code':'PROFILE_SCENARIO_ONLY','message':'해당 시나리오는 프로필 설정을 지원하지 않습니다.'})
+        initial = scenarios.initial_state(body.world_id,profile=body.profile)
     except ScenarioUnavailable:
         raise HTTPException(status_code=404, detail={
             'code': 'WORLD_NOT_FOUND', 'message': '등록된 세계관이 아닙니다.'
         })
     state, token = store.create_session(initial)
     response.headers['Cache-Control'] = 'no-store'
-    return CreateSessionResponse(state=state, session_token=token)
+    return CreateSessionResponse(state=public_state(state), session_token=token)
 
 
 @router.get('/{session_id}', response_model=GameState, responses=PROTECTED_ERRORS | {409: {'model': ErrorResponse, 'description': 'Scenario version unavailable'}})
 def get_session(session_id: str, store: Store, token: Token, scenarios: Scenarios):
     state = store.get_state(session_id, token)
     scenarios.for_state(state)
-    return state
+    return public_state(state)
 
 
 @router.post('/{session_id}/turns', response_model=TurnResult,
@@ -75,6 +79,11 @@ def submit_turn(session_id: str, body: TurnRequest, store: Store, token: Token, 
         return prepared
     bundle = scenarios.for_state(prepared)
     processor = request.app.state.story_processor
+    if prepared.world_id=='duolink_final':
+        from app.services.final_turn import FinalTurnProcessor
+        from app.services.ollama_provider import StoryAIUnavailable
+        if not isinstance(processor,StoryTurnProcessor): raise StoryAIUnavailable('final proposal provider required')
+        processor=FinalTurnProcessor(processor.provider)
     if isinstance(processor, StoryTurnProcessor):
         history, memories = store.story_context(session_id, token, prepared)
         approved_state, reply, new_memories = processor.process(prepared, body, bundle, history, memories)
@@ -96,3 +105,7 @@ def get_messages(session_id: str, store: Store, token: Token,
         if older:
             next_before_id = messages[0].message_id
     return MessagePage(messages=messages, next_before_id=next_before_id)
+
+
+def public_state(state):
+    return GameState.model_validate({k:v for k,v in state.model_dump().items() if k in GameState.model_fields})

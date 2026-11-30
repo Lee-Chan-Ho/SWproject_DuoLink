@@ -1,0 +1,1650 @@
+{
+  "schema_version": 1,
+  "scenario_id": "duolink_final",
+  "chapters": [
+    {
+      "number": 1,
+      "title": "우연한 첫 만남",
+      "main_events": [
+        "event_01_first_meeting",
+        "event_02_team_agreement"
+      ]
+    },
+    {
+      "number": 2,
+      "title": "조금씩 가까워지는 우리",
+      "main_events": [
+        "event_03_first_project",
+        "event_04_project_crisis",
+        "event_05_presentation"
+      ]
+    },
+    {
+      "number": 3,
+      "title": "친구와 연인 사이",
+      "main_events": [
+        "event_06_personal_meeting",
+        "event_07_feelings",
+        "event_08_confession"
+      ]
+    },
+    {
+      "number": 4,
+      "title": "서로 다른 미래",
+      "main_events": [
+        "event_09_job_offer",
+        "event_10_future_plans",
+        "event_11_relationship_crisis"
+      ]
+    },
+    {
+      "number": 5,
+      "title": "마지막 학기의 끝",
+      "main_events": [
+        "event_12_graduation",
+        "event_13_last_campus",
+        "event_14_after_graduation"
+      ]
+    },
+    {
+      "number": 6,
+      "title": "우리의 다음 이야기",
+      "main_events": [
+        "event_15_new_life",
+        "event_16_anniversary",
+        "event_17_shared_future",
+        "event_18_proposal"
+      ]
+    }
+  ],
+  "events": {
+    "event_01_first_meeting": {
+      "kind": "main",
+      "chapter": 1,
+      "chapters": [
+        1
+      ],
+      "day": 0,
+      "positive": "good_impression",
+      "outcomes": {
+        "good_impression": {
+          "patterns": [
+            "안녕하세요"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 1
+          },
+          "canonical_reply": "이번 교양 수업 3조 맞으시군요. 만나서 반가워요."
+        },
+        "ordinary_impression": {
+          "patterns": [
+            "인사만\\ 하고\\ 수업을\\ 듣자"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        },
+        "bad_impression": {
+          "patterns": [
+            "처음부터\\ 너는\\ 정말\\ 별로야"
+          ],
+          "reward": {
+            "affection": -2,
+            "trust": -1
+          }
+        }
+      }
+    },
+    "event_02_team_agreement": {
+      "kind": "main",
+      "chapter": 1,
+      "chapters": [
+        1
+      ],
+      "day": 1,
+      "positive": "cooperative",
+      "outcomes": {
+        "cooperative": {
+          "patterns": [
+            "발표는\\ 내가\\ 맡고\\ 자료는\\ 함께\\ 정리하자"
+          ],
+          "reward": {
+            "affection": 1,
+            "trust": 3
+          },
+          "canonical_reply": "발표와 자료 준비 역할을 함께 정했어요."
+        },
+        "ordinary": {
+          "patterns": [
+            "역할을\\ 나누고\\ 각자\\ 준비하자"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        },
+        "failed": {
+          "patterns": [
+            "이번\\ 역할\\ 협의는\\ 합의하지\\ 못했어"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "event_03_first_project": {
+      "kind": "main",
+      "chapter": 2,
+      "chapters": [
+        2
+      ],
+      "day": 7,
+      "positive": "cooperative",
+      "outcomes": {
+        "cooperative": {
+          "patterns": [
+            "자료의\\ 방향을\\ 함께\\ 정하자"
+          ],
+          "reward": {
+            "affection": 3,
+            "trust": 3
+          },
+          "canonical_reply": "함께 과제의 방향을 정했어요."
+        },
+        "ordinary": {
+          "patterns": [
+            "각자\\ 준비한\\ 자료를\\ 정리하자"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        },
+        "one_sided": {
+          "patterns": [
+            "내\\ 방식대로만\\ 과제를\\ 진행할\\ 거야"
+          ],
+          "reward": {
+            "affection": -3,
+            "trust": -4
+          }
+        }
+      }
+    },
+    "event_04_project_crisis": {
+      "kind": "main",
+      "chapter": 2,
+      "chapters": [
+        2
+      ],
+      "day": 14,
+      "positive": "supported",
+      "outcomes": {
+        "supported": {
+          "patterns": [
+            "함께\\ 수정한\\ 자료로\\ 발표를\\ 준비하자"
+          ],
+          "reward": {
+            "affection": 4,
+            "trust": 6
+          },
+          "require": [
+            "project_solution"
+          ],
+          "reaction_accept": true,
+          "canonical_reply": "함께 수정한 자료로 발표를 준비할 수 있겠어요."
+        },
+        "practical_solution": {
+          "patterns": [
+            "수정한\\ 자료로\\ 발표를\\ 진행하자"
+          ],
+          "reward": {
+            "affection": 3,
+            "trust": 4
+          },
+          "require": [
+            "project_solution"
+          ]
+        },
+        "indifferent": {
+          "patterns": [
+            "자료\\ 문제에는\\ 관심\\ 없어"
+          ],
+          "reward": {
+            "affection": -2,
+            "trust": -3
+          }
+        },
+        "blamed": {
+          "patterns": [
+            "자료\\ 문제는\\ 전부\\ 네\\ 탓이야"
+          ],
+          "reward": {
+            "affection": -2,
+            "trust": -1
+          }
+        }
+      }
+    },
+    "event_05_presentation": {
+      "kind": "main",
+      "chapter": 2,
+      "chapters": [
+        2
+      ],
+      "day": 30,
+      "positive": "successful",
+      "outcomes": {
+        "successful": {
+          "patterns": [
+            "발표를\\ 마쳤어\\ 함께\\ 고생했어"
+          ],
+          "reward": {
+            "affection": 3,
+            "trust": 3
+          },
+          "canonical_reply": "준비한 발표를 성공적으로 마쳤어요. 고생했어요."
+        },
+        "ordinary": {
+          "patterns": [
+            "발표는\\ 무난하게\\ 끝났어"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        },
+        "unsatisfactory": {
+          "patterns": [
+            "발표\\ 결과는\\ 아쉬웠지만\\ 마쳤어"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "event_06_personal_meeting": {
+      "kind": "main",
+      "chapter": 3,
+      "chapters": [
+        3
+      ],
+      "day": 35,
+      "positive": "met",
+      "outcomes": {
+        "met": {
+          "patterns": [
+            "오늘\\ 함께\\ 만나서\\ 즐거웠어"
+          ],
+          "reward": {
+            "affection": 4,
+            "trust": 2
+          },
+          "require": [
+            "personal_meeting"
+          ],
+          "reaction_accept": true,
+          "canonical_reply": "과제가 끝난 뒤에도 함께 만나니 좋다."
+        },
+        "declined": {
+          "patterns": [
+            "이번\\ 사적인\\ 만남은\\ 가지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        },
+        "skipped": {
+          "patterns": [
+            "이번\\ 만남은\\ 건너뛰자"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "event_07_feelings": {
+      "kind": "main",
+      "chapter": 3,
+      "chapters": [
+        3
+      ],
+      "day": 45,
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "서로의\\ 마음과\\ 가치관을\\ 이야기하자"
+          ],
+          "reward": {
+            "affection": 3,
+            "trust": 3
+          },
+          "flags": {
+            "feelings_shared": true
+          },
+          "reaction_accept": true,
+          "canonical_reply": "서로의 마음과 가치관을 조금 더 알게 됐어."
+        },
+        "ordinary": {
+          "patterns": [
+            "친구로서\\ 평범한\\ 이야기를\\ 하자"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        },
+        "not_disclosed": {
+          "patterns": [
+            "지금은\\ 마음\\ 이야기를\\ 하지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "event_08_confession": {
+      "kind": "main",
+      "chapter": 3,
+      "chapters": [
+        3
+      ],
+      "day": 50,
+      "positive": "accepted",
+      "outcomes": {
+        "accepted": {
+          "patterns": [
+            "우리\\ 사귀자"
+          ],
+          "reward": {
+            "affection": 4,
+            "trust": 2
+          },
+          "canonical_reply": "나도 좋아해. 우리 사귀자."
+        },
+        "declined": {
+          "patterns": [
+            "고백을\\ 거절해도\\ 네\\ 뜻을\\ 존중할게"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        },
+        "deferred": {
+          "patterns": [
+            "지금\\ 고백은\\ 보류할게"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        },
+        "skipped": {
+          "patterns": [
+            "지금은\\ 고백하지\\ 않고\\ 친구로\\ 지내자"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "event_09_job_offer": {
+      "kind": "main",
+      "chapter": 4,
+      "chapters": [
+        4
+      ],
+      "day": 90,
+      "positive": "supported",
+      "outcomes": {
+        "supported": {
+          "patterns": [
+            "디자인\\ 회사\\ 합격을\\ 축하해\\ 네\\ 진로를\\ 응원해"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 3
+          },
+          "flags": {
+            "job_known": true
+          },
+          "canonical_reply": "서울 디자인 회사에 합격했어. 응원해 줘서 고마워."
+        },
+        "ordinary": {
+          "patterns": [
+            "디자인\\ 회사에\\ 합격했구나"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          },
+          "flags": {
+            "job_known": true
+          }
+        },
+        "opposed": {
+          "patterns": [
+            "네\\ 진로를\\ 포기하고\\ 내\\ 말만\\ 따라"
+          ],
+          "reward": {
+            "affection": -6,
+            "trust": -8
+          },
+          "flags": {
+            "job_known": true,
+            "conflict": true
+          }
+        }
+      }
+    },
+    "event_10_future_plans": {
+      "kind": "main",
+      "chapter": 4,
+      "chapters": [
+        4
+      ],
+      "day": 95,
+      "positive": "respectful",
+      "outcomes": {
+        "respectful": {
+          "patterns": [
+            "서로의\\ 진로와\\ 일정을\\ 존중하자"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 4
+          },
+          "canonical_reply": "서로의 진로와 일정을 존중하기로 했어."
+        },
+        "uncertain": {
+          "patterns": [
+            "내\\ 진로는\\ 아직\\ 결정하지\\ 못했어"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        },
+        "disagreement": {
+          "patterns": [
+            "우리의\\ 진로\\ 의견은\\ 다르지만\\ 존중할게"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "event_11_relationship_crisis": {
+      "kind": "main",
+      "chapter": 4,
+      "chapters": [
+        4
+      ],
+      "day": 100,
+      "positive": "mutual_agreement",
+      "outcomes": {
+        "mutual_agreement": {
+          "patterns": [
+            "서로\\ 괜찮은\\ 방법으로\\ 갈등을\\ 해결하자"
+          ],
+          "reward": {
+            "affection": 4,
+            "trust": 6
+          },
+          "flags": {
+            "conflict": false
+          },
+          "reaction_accept": true,
+          "statuses": [
+            "DATING"
+          ],
+          "canonical_reply": "서로 괜찮은 방법으로 갈등을 해결하기로 합의했어."
+        },
+        "partial_agreement": {
+          "patterns": [
+            "아직\\ 갈등이\\ 남았지만\\ 일부는\\ 합의했어"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          },
+          "flags": {
+            "conflict": true
+          }
+        },
+        "unresolved_conflict": {
+          "patterns": [
+            "우리의\\ 갈등은\\ 아직\\ 해결하지\\ 못했어"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          },
+          "flags": {
+            "conflict": true
+          }
+        },
+        "trust_damaged": {
+          "patterns": [
+            "네\\ 고민에는\\ 관심\\ 없어"
+          ],
+          "reward": {
+            "affection": -2,
+            "trust": -3
+          },
+          "flags": {
+            "conflict": true
+          }
+        },
+        "friend_support": {
+          "patterns": [
+            "친구로서\\ 네\\ 미래를\\ 응원할게"
+          ],
+          "reward": {
+            "affection": 1,
+            "trust": 3
+          }
+        },
+        "breakup": {
+          "patterns": [
+            "우리\\ 헤어지자"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "event_12_graduation": {
+      "kind": "main",
+      "chapter": 5,
+      "chapters": [
+        5
+      ],
+      "day": 160,
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "함께\\ 졸업식을\\ 마쳤어"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 2
+          },
+          "flags": {
+            "graduated": true
+          },
+          "canonical_reply": "졸업식을 마쳤네. 마지막 학기를 잘 마무리했어."
+        },
+        "ordinary": {
+          "patterns": [
+            "졸업식을\\ 마쳤어\\ 각자\\ 수고했어"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          },
+          "flags": {
+            "graduated": true
+          }
+        }
+      }
+    },
+    "event_13_last_campus": {
+      "kind": "main",
+      "chapter": 5,
+      "chapters": [
+        5
+      ],
+      "day": 165,
+      "positive": "meaningful",
+      "outcomes": {
+        "meaningful": {
+          "patterns": [
+            "처음\\ 함께한\\ 팀\\ 프로젝트를\\ 돌아보자"
+          ],
+          "reward": {
+            "affection": 3,
+            "trust": 3
+          },
+          "canonical_reply": "함께 수업을 듣고 프로젝트를 했던 시간을 돌아보게 되네."
+        },
+        "ordinary": {
+          "patterns": [
+            "그동안\\ 수업과\\ 프로젝트를\\ 마친\\ 걸\\ 돌아보자"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        },
+        "declined": {
+          "patterns": [
+            "지금은\\ 추억을\\ 돌아보지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "event_14_after_graduation": {
+      "kind": "main",
+      "chapter": 5,
+      "chapters": [
+        5
+      ],
+      "day": 170,
+      "positive": "continue_dating",
+      "outcomes": {
+        "continue_dating": {
+          "patterns": [
+            "졸업\\ 후에도\\ 연인으로\\ 함께하자"
+          ],
+          "reward": {
+            "affection": 3,
+            "trust": 4
+          },
+          "require": [
+            "graduated"
+          ],
+          "flags": {
+            "maintaining": true
+          },
+          "reaction_accept": true,
+          "statuses": [
+            "DATING"
+          ],
+          "canonical_reply": "졸업 후에도 우리 연애를 이어가자."
+        },
+        "parted": {
+          "patterns": [
+            "졸업\\ 후에는\\ 각자의\\ 길을\\ 가자"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          },
+          "statuses": [
+            "NEW",
+            "ACQUAINTED",
+            "FRIENDS"
+          ],
+          "require": [
+            "graduated"
+          ]
+        },
+        "breakup": {
+          "patterns": [
+            "우리\\ 헤어지자"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "event_15_new_life": {
+      "kind": "main",
+      "chapter": 6,
+      "chapters": [
+        6
+      ],
+      "day": 210,
+      "positive": "supportive",
+      "outcomes": {
+        "supportive": {
+          "patterns": [
+            "새\\ 직장\\ 생활을\\ 서로\\ 응원하자"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 3
+          },
+          "statuses": [
+            "DATING"
+          ],
+          "canonical_reply": "새로운 직장 생활도 서로 응원하자."
+        },
+        "ordinary": {
+          "patterns": [
+            "새\\ 직장\\ 생활의\\ 일상을\\ 이야기하자"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          },
+          "statuses": [
+            "DATING"
+          ]
+        },
+        "conflict": {
+          "patterns": [
+            "직장\\ 일정\\ 때문에\\ 갈등이\\ 아직\\ 남았어"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          },
+          "flags": {
+            "conflict": true
+          },
+          "statuses": [
+            "DATING"
+          ]
+        }
+      }
+    },
+    "event_16_anniversary": {
+      "kind": "main",
+      "chapter": 6,
+      "chapters": [
+        6
+      ],
+      "day": 730,
+      "positive": "meaningful",
+      "outcomes": {
+        "meaningful": {
+          "patterns": [
+            "처음\\ 만난\\ 지\\ 오래된\\ 기념일을\\ 함께\\ 보내자"
+          ],
+          "reward": {
+            "affection": 3,
+            "trust": 4
+          },
+          "statuses": [
+            "DATING"
+          ],
+          "canonical_reply": "처음 만난 뒤 오래 함께한 시간을 기념하니 좋다."
+        },
+        "ordinary": {
+          "patterns": [
+            "처음\\ 만난\\ 뒤\\ 함께한\\ 시간을\\ 기억하자"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          },
+          "statuses": [
+            "DATING"
+          ]
+        },
+        "conflict": {
+          "patterns": [
+            "기념일을\\ 대하는\\ 의견이\\ 아직\\ 맞지\\ 않아"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          },
+          "flags": {
+            "conflict": true
+          },
+          "statuses": [
+            "DATING"
+          ]
+        }
+      }
+    },
+    "event_17_shared_future": {
+      "kind": "main",
+      "chapter": 6,
+      "chapters": [
+        6
+      ],
+      "day": 735,
+      "positive": "future_agreed",
+      "outcomes": {
+        "future_agreed": {
+          "patterns": [
+            "우리\\ 함께할\\ 미래와\\ 결혼\\ 계획에\\ 합의하자"
+          ],
+          "reward": {
+            "affection": 4,
+            "trust": 6
+          },
+          "statuses": [
+            "DATING"
+          ],
+          "flags": {
+            "future_agreed": true
+          },
+          "reaction_accept": true,
+          "canonical_reply": "우리 함께할 미래와 결혼 계획에 합의했어."
+        }
+      }
+    },
+    "event_18_proposal": {
+      "kind": "main",
+      "chapter": 6,
+      "chapters": [
+        6
+      ],
+      "day": 740,
+      "positive": "accepted",
+      "outcomes": {
+        "accepted": {
+          "patterns": [
+            "나랑\\ 결혼해\\ 줄래"
+          ],
+          "reward": {
+            "affection": 5,
+            "trust": 5
+          },
+          "statuses": [
+            "DATING"
+          ],
+          "canonical_reply": "응. 우리 결혼하자."
+        }
+      }
+    },
+    "sub_01_cafe": {
+      "kind": "sub",
+      "chapters": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "바닐라\\ 라테를\\ 마시며\\ 취향을\\ 나누자"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 1
+          },
+          "reaction_accept": true
+        },
+        "declined": {
+          "patterns": [
+            "지금은\\ 그\\ 이야기를\\ 하지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "sub_02_rain": {
+      "kind": "sub",
+      "chapters": [
+        1,
+        2,
+        3
+      ],
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "괜찮다면\\ 함께\\ 우산을\\ 쓰자"
+          ],
+          "reward": {
+            "affection": 1,
+            "trust": 3
+          },
+          "reaction_accept": true
+        },
+        "declined": {
+          "patterns": [
+            "지금은\\ 그\\ 이야기를\\ 하지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "sub_03_dinner": {
+      "kind": "sub",
+      "chapters": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "카페에서\\ 함께\\ 저녁을\\ 먹자"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 1
+          },
+          "reaction_accept": true
+        },
+        "declined": {
+          "patterns": [
+            "지금은\\ 그\\ 이야기를\\ 하지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "sub_04_photo": {
+      "kind": "sub",
+      "chapters": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "괜찮다면\\ 함께\\ 사진을\\ 찍자"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 1
+          },
+          "reaction_accept": true
+        },
+        "declined": {
+          "patterns": [
+            "지금은\\ 그\\ 이야기를\\ 하지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "sub_05_exam": {
+      "kind": "sub",
+      "chapters": [
+        2,
+        3
+      ],
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "서로\\ 시험공부를\\ 도와주자"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 3
+          },
+          "reaction_accept": true
+        },
+        "declined": {
+          "patterns": [
+            "지금은\\ 그\\ 이야기를\\ 하지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "sub_06_festival": {
+      "kind": "sub",
+      "chapters": [
+        3
+      ],
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "함께\\ 축제를\\ 구경한\\ 경험을\\ 이야기하자"
+          ],
+          "reward": {
+            "affection": 4,
+            "trust": 2
+          },
+          "reaction_accept": true,
+          "reward_group": "festival"
+        },
+        "declined": {
+          "patterns": [
+            "지금은\\ 그\\ 이야기를\\ 하지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      },
+      "required_events": [
+        "event_06_personal_meeting"
+      ]
+    },
+    "sub_07_movie": {
+      "kind": "sub",
+      "chapters": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "카페에서\\ 함께\\ 영화\\ 이야기를\\ 나누자"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 1
+          },
+          "reaction_accept": true
+        },
+        "declined": {
+          "patterns": [
+            "지금은\\ 그\\ 이야기를\\ 하지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    },
+    "sub_08_birthday": {
+      "kind": "sub",
+      "chapters": [
+        6
+      ],
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "5월\\ 17일\\ 네\\ 생일을\\ 축하해"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 2
+          },
+          "reaction_accept": true,
+          "canonical_reply": "5월 17일 내 생일을 기억해 줘서 고마워."
+        },
+        "declined": {
+          "patterns": [
+            "지금은\\ 그\\ 이야기를\\ 하지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      },
+      "birthday_scene": true,
+      "required_events": [
+        "event_15_new_life"
+      ]
+    },
+    "sub_09_past_love": {
+      "kind": "sub",
+      "chapters": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "괜찮다면\\ 과거\\ 연애\\ 이야기를\\ 들려줘"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 3
+          },
+          "reaction_accept": true,
+          "flags": {
+            "past_disclosed": true
+          },
+          "canonical_reply": "2학년 때 약 1년 연애했는데, 반복된 약속 위반과 소통 부족 때문에 헤어졌어."
+        },
+        "declined": {
+          "patterns": [
+            "지금은\\ 그\\ 이야기를\\ 하지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      },
+      "min_trust": 75
+    },
+    "sub_10_night_chat": {
+      "kind": "sub",
+      "chapters": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "각자\\ 집에서\\ 밤에\\ 연락하자"
+          ],
+          "reward": {
+            "affection": 1,
+            "trust": 2
+          },
+          "reaction_accept": true,
+          "canonical_reply": "각자 집에서 밤에 이렇게 연락하니 좋네."
+        },
+        "declined": {
+          "patterns": [
+            "지금은\\ 그\\ 이야기를\\ 하지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      },
+      "remote": true
+    },
+    "sub_11_work": {
+      "kind": "sub",
+      "chapters": [
+        6
+      ],
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "바쁜\\ 직장\\ 일정을\\ 서로\\ 이해하자"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 3
+          },
+          "reaction_accept": true
+        },
+        "declined": {
+          "patterns": [
+            "지금은\\ 그\\ 이야기를\\ 하지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      },
+      "required_events": [
+        "event_15_new_life"
+      ]
+    },
+    "sub_12_gift": {
+      "kind": "sub",
+      "chapters": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "positive": "shared",
+      "outcomes": {
+        "shared": {
+          "patterns": [
+            "부담\\ 없는\\ 작은\\ 선물을\\ 전하고\\ 싶어"
+          ],
+          "reward": {
+            "affection": 2,
+            "trust": 1
+          },
+          "reaction_accept": true
+        },
+        "declined": {
+          "patterns": [
+            "지금은\\ 그\\ 이야기를\\ 하지\\ 않을래"
+          ],
+          "reward": {
+            "affection": 0,
+            "trust": 0
+          }
+        }
+      }
+    }
+  },
+  "places": {
+    "loc_classroom": {
+      "chapters": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "mode": "together"
+    },
+    "loc_library": {
+      "chapters": [
+        2,
+        3
+      ],
+      "mode": "together"
+    },
+    "loc_cafe": {
+      "chapters": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "mode": "together"
+    },
+    "loc_campus": {
+      "chapters": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "mode": "together"
+    },
+    "loc_festival": {
+      "chapters": [
+        3
+      ],
+      "mode": "together"
+    },
+    "loc_home": {
+      "chapters": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "mode": "remote"
+    },
+    "loc_office": {
+      "chapters": [
+        6
+      ],
+      "mode": "together"
+    },
+    "loc_park": {
+      "chapters": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "mode": "together"
+    }
+  },
+  "social": {
+    "ordinary_chat": {
+      "patterns": [
+        "그냥\\ 평범하게\\ 이야기하자"
+      ],
+      "reward": {
+        "affection": 0,
+        "trust": 0
+      },
+      "evidence": "none"
+    },
+    "compliment": {
+      "patterns": [
+        "너는\\ 정말\\ 배려심이\\ 있구나",
+        "같이 있어서 좋아요",
+        "함께 있어서 좋아요"
+      ],
+      "reward": {
+        "affection": 2,
+        "trust": 0
+      },
+      "evidence": "none"
+    },
+    "share_interest": {
+      "patterns": [
+        "나는\\ 사진과\\ 산책을\\ 좋아해"
+      ],
+      "reward": {
+        "affection": 2,
+        "trust": 1
+      },
+      "evidence": "none"
+    },
+    "listen_to_concern": {
+      "patterns": [
+        "네\\ 고민을\\ 차분히\\ 들어줄게"
+      ],
+      "reward": {
+        "affection": 2,
+        "trust": 3
+      },
+      "evidence": "none"
+    },
+    "respect_opinion": {
+      "patterns": [
+        "다른\\ 의견이어도\\ 네\\ 뜻을\\ 존중해"
+      ],
+      "reward": {
+        "affection": 1,
+        "trust": 3
+      },
+      "evidence": "none"
+    },
+    "remember_information": {
+      "patterns": [
+        "네가\\ 한\\ 약속을\\ 기억하고\\ 있어"
+      ],
+      "reward": {
+        "affection": 2,
+        "trust": 3
+      },
+      "evidence": "promise_fulfilled"
+    },
+    "solve_problem_together": {
+      "patterns": [
+        "자료를\\ 함께\\ 수정해서\\ 문제를\\ 해결하자"
+      ],
+      "reward": {
+        "affection": 3,
+        "trust": 4
+      },
+      "evidence": "none"
+    },
+    "keep_promise": {
+      "patterns": [
+        "실제로\\ 함께\\ 만나서\\ 약속을\\ 지켰어"
+      ],
+      "reward": {
+        "affection": 2,
+        "trust": 4
+      },
+      "evidence": "promise_fulfilled"
+    },
+    "support_career": {
+      "patterns": [
+        "너의\\ 진로와\\ 디자인\\ 일을\\ 응원해"
+      ],
+      "reward": {
+        "affection": 3,
+        "trust": 4
+      },
+      "evidence": "none"
+    },
+    "meaningful_date": {
+      "patterns": [
+        "실제로\\ 함께한\\ 만남이\\ 의미\\ 있었어"
+      ],
+      "reward": {
+        "affection": 4,
+        "trust": 2
+      },
+      "evidence": "promise_fulfilled"
+    },
+    "sincere_apology": {
+      "patterns": [
+        "내\\ 잘못을\\ 인정하고\\ 진심으로\\ 사과할게"
+      ],
+      "reward": {
+        "affection": 1,
+        "trust": 2
+      },
+      "evidence": "fault"
+    },
+    "mild_rudeness": {
+      "patterns": [
+        "네\\ 말은\\ 귀찮아"
+      ],
+      "reward": {
+        "affection": -2,
+        "trust": -1
+      },
+      "evidence": "none"
+    },
+    "ignore_concern": {
+      "patterns": [
+        "네\\ 고민\\ 따위는\\ 관심\\ 없어"
+      ],
+      "reward": {
+        "affection": -2,
+        "trust": -3
+      },
+      "evidence": "none"
+    },
+    "selfish_behavior": {
+      "patterns": [
+        "네\\ 시간은\\ 필요\\ 없고\\ 무조건\\ 내\\ 일정만\\ 따라"
+      ],
+      "reward": {
+        "affection": -3,
+        "trust": -4
+      },
+      "evidence": "none"
+    },
+    "insult": {
+      "patterns": [
+        "너는\\ 정말\\ 최악이야",
+        "너(?:는)? (?:정말 )?멍청하네",
+        "거짓말쟁이야"
+      ],
+      "reward": {
+        "affection": -4,
+        "trust": -5
+      },
+      "evidence": "none"
+    },
+    "break_promise": {
+      "patterns": [
+        "카페\\ 약속에\\ 연락\\ 없이\\ 안\\ 나갔어"
+      ],
+      "reward": {
+        "affection": -3,
+        "trust": -6
+      },
+      "evidence": "promise_expired"
+    },
+    "verified_lie": {
+      "patterns": [
+        "카페에\\ 가기로\\ 약속한\\ 적\\ 없어"
+      ],
+      "reward": {
+        "affection": -4,
+        "trust": -7
+      },
+      "evidence": "promise_denial"
+    },
+    "career_coercion": {
+      "patterns": [
+        "네\\ 진로를\\ 포기하고\\ 내\\ 말만\\ 따라"
+      ],
+      "reward": {
+        "affection": -6,
+        "trust": -8
+      },
+      "evidence": "none"
+    },
+    "ignore_refusal": {
+      "patterns": [
+        "거절했어도\\ 억지로\\ 내\\ 말대로\\ 해"
+      ],
+      "reward": {
+        "affection": -6,
+        "trust": -8
+      },
+      "evidence": "refusal"
+    },
+    "severe_breach_of_trust": {
+      "patterns": [
+        "반복해서\\ 네\\ 믿음을\\ 일부러\\ 저버렸어"
+      ],
+      "reward": {
+        "affection": -8,
+        "trust": -10
+      },
+      "evidence": "repeated_fault"
+    }
+  },
+  "appearance_id": "seoyoon_base_v1",
+  "outfits": [
+    "outfit_casual",
+    "outfit_autumn",
+    "outfit_home",
+    "outfit_date",
+    "outfit_winter",
+    "outfit_graduation",
+    "outfit_office",
+    "outfit_proposal"
+  ],
+  "cgs": {
+    "cg_first_meeting": {
+      "events": [
+        "event_01_first_meeting"
+      ],
+      "locations": [
+        "loc_classroom"
+      ]
+    },
+    "cg_project_crisis": {
+      "events": [
+        "event_03_first_project",
+        "event_04_project_crisis"
+      ],
+      "locations": [
+        "loc_library"
+      ]
+    },
+    "cg_confession": {
+      "events": [
+        "event_08_confession"
+      ],
+      "locations": [
+        "loc_park"
+      ],
+      "outcomes": [
+        "accepted"
+      ]
+    },
+    "cg_future": {
+      "events": [
+        "event_09_job_offer",
+        "event_10_future_plans",
+        "event_11_relationship_crisis"
+      ],
+      "locations": [
+        "loc_cafe"
+      ]
+    },
+    "cg_graduation": {
+      "events": [
+        "event_12_graduation",
+        "event_13_last_campus"
+      ],
+      "locations": [
+        "loc_campus",
+        "loc_classroom"
+      ]
+    },
+    "cg_normal_ending": {
+      "ending": "NORMAL",
+      "locations": [
+        "loc_campus"
+      ]
+    },
+    "cg_bad_ending": {
+      "ending": "BAD",
+      "locations": [
+        "loc_park"
+      ]
+    },
+    "cg_happy_ending": {
+      "ending": "HAPPY",
+      "locations": [
+        "loc_park"
+      ]
+    },
+    "cg_rain": {
+      "events": [
+        "sub_02_rain"
+      ],
+      "locations": [
+        "loc_campus"
+      ],
+      "outcomes": [
+        "shared"
+      ]
+    },
+    "cg_festival": {
+      "events": [
+        "sub_06_festival",
+        "event_06_personal_meeting"
+      ],
+      "locations": [
+        "loc_festival"
+      ],
+      "outcomes": [
+        "shared",
+        "met"
+      ]
+    },
+    "cg_anniversary": {
+      "events": [
+        "event_16_anniversary"
+      ],
+      "locations": [
+        "loc_cafe",
+        "loc_park"
+      ],
+      "outcomes": [
+        "meaningful"
+      ]
+    },
+    "cg_birthday": {
+      "events": [
+        "sub_08_birthday",
+        "sub_12_gift"
+      ],
+      "locations": [
+        "loc_cafe",
+        "loc_park"
+      ],
+      "outcomes": [
+        "shared"
+      ]
+    }
+  }
+}
