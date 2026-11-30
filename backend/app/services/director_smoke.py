@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 import time
 from fastapi.testclient import TestClient
-from app.main import create_app
+from app.services.smoke_runtime import create_app, output_path
 from app.services.game_director import safe_korean
 from app.services.smoke_diagnostics import blocked_action, quality_detail, quality_summary, timing_summary
 
@@ -39,7 +39,7 @@ def important(state):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output',type=Path,default=Path('data/director_smoke_result.json'))
+    parser.add_argument('--output',type=Path,default=output_path('director_smoke_result.json'))
     parser.add_argument('--progress', action='store_true', help='Additional varied positive dialogue and invitation/movement trial')
     args=parser.parse_args()
     trial = list(TRIAL)

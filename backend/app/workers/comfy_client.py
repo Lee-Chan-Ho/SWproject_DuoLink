@@ -1,6 +1,7 @@
 from __future__ import annotations
 import hashlib
 import json
+import os
 import re
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
@@ -17,9 +18,18 @@ class ModelVerifier:
     def __init__(self, model_root: Path, lock_path: Path, expected_lock_digest: str):
         raw=Path(lock_path).read_bytes()
         if hashlib.sha256(raw).hexdigest()!=expected_lock_digest: raise ComfyError('MODEL_LOCK_MISMATCH',rejected=True)
-        self.root=Path(model_root).resolve(); self.lock=json.loads(raw); self.cache={}
+        self.root=Path(model_root).resolve(); self.lock=json.loads(raw)
+        self.lock_path=Path(lock_path); self.lock_digest=expected_lock_digest
+        # Diagnostic metadata only. No fingerprint ever skips content hashing.
+        self.cache={}
+
+    @staticmethod
+    def _identity(stat):
+        return (stat.st_dev,stat.st_ino,stat.st_size,stat.st_mtime_ns,stat.st_ctime_ns)
 
     def verify(self, graph):
+        if hashlib.sha256(self.lock_path.read_bytes()).hexdigest()!=self.lock_digest:
+            raise ComfyError('MODEL_LOCK_MISMATCH',rejected=True)
         required={'UNETLoader':('diffusion_models','unet_name'),'CLIPLoader':('text_encoders','clip_name'),
             'VAELoader':('vae','vae_name'),'LoadBackgroundRemovalModel':('background_removal','bg_removal_name')}
         evidence={}
@@ -28,16 +38,25 @@ class ModelVerifier:
             folder,key=required[node['class_type']]; relative=folder+'/'+node['inputs'][key]
             expected=self.lock.get(relative); path=(self.root/relative).resolve()
             if not expected or not path.is_relative_to(self.root) or not path.is_file(): raise ComfyError('MODEL_NOT_PINNED_OR_MISSING',rejected=True)
-            stat=path.stat(); fingerprint=(stat.st_size,stat.st_mtime_ns)
+            stat=path.stat()
             if stat.st_size!=expected['bytes']: raise ComfyError('MODEL_BYTES_MISMATCH',rejected=True)
-            if self.cache.get(relative)!=fingerprint:
-                sha=hashlib.sha256()
+            identity=self._identity(stat)
+            sha=hashlib.sha256()
+            try:
                 with path.open('rb') as stream:
-                    while block:=stream.read(8*1024*1024): sha.update(block)
-                after=path.stat()
-                if (after.st_size,after.st_mtime_ns)!=fingerprint or sha.hexdigest()!=expected['sha256']:
-                    raise ComfyError('MODEL_HASH_MISMATCH',rejected=True)
-                self.cache[relative]=fingerprint
+                    opened=self._identity(os.fstat(stream.fileno()))
+                    # Windows path/descriptor ctime representations may differ.
+                    # Compare ctime within the same API, never use it to skip SHA.
+                    if opened[:4]!=identity[:4]:
+                        raise ComfyError('MODEL_HASH_MISMATCH',rejected=True)
+                    while block:=stream.read(8*1024**2): sha.update(block)
+                    after=self._identity(os.fstat(stream.fileno()))
+                named=self._identity(path.stat())
+            except OSError as error:
+                raise ComfyError('MODEL_HASH_MISMATCH',rejected=True) from error
+            if after!=opened or named!=identity or sha.hexdigest()!=expected['sha256']:
+                raise ComfyError('MODEL_HASH_MISMATCH',rejected=True)
+            self.cache[relative]=identity
             evidence[relative]=expected['sha256']
         return evidence
 

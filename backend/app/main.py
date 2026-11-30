@@ -12,6 +12,7 @@ from app.game_bootstrap import create_app as create_game_app
 from app.media_bootstrap import create_app as create_media_app
 from app.server_settings import media_settings_from_environment
 from app.config import get_database_path
+from app.validation_runtime import validate_app_paths
 
 GAME_STATE = ('scenarios', 'game_store', 'story_processor')
 MEDIA_STATE = ('repository', 'session_verifier', 'generation_queue', 'assets', 'composer',
@@ -34,6 +35,7 @@ def create_app(database_path=None, scenario_path=None, *, story_mode=None, provi
                media_settings=None, session_verifier=None, allow_development_voice=False):
     database_path = Path(database_path).expanduser().resolve() if database_path is not None else get_database_path()
     media_settings = media_settings or media_settings_from_environment()
+    validate_app_paths(database_path, media_settings)
     verifier = configured_verifier(media_settings, session_verifier)
     if (database_path == media_settings.database_path.resolve() or
         (database_path.exists() and media_settings.database_path.exists() and database_path.samefile(media_settings.database_path))):

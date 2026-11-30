@@ -6,7 +6,7 @@ import tempfile
 import time
 
 from fastapi.testclient import TestClient
-from app.main import create_app
+from app.services.smoke_runtime import create_app, output_path
 
 
 MESSAGES = ['안녕하세요. 여기 앉아도 돼요?', '제 이름은 민준이에요.', '저는 떡볶이를 좋아해요.',
@@ -19,7 +19,7 @@ MESSAGES = ['안녕하세요. 여기 앉아도 돼요?', '제 이름은 민준�
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--quick', action='store_true', help='first four turns only')
-    parser.add_argument('--output', type=Path, default=Path('data/story_smoke_result.json'))
+    parser.add_argument('--output', type=Path, default=output_path('story_smoke_result.json'))
     args = parser.parse_args()
     report = {'mode': 'ollama', 'rows': [], 'passed': False,
               'note': 'Real model, isolated temporary DB. Dialogue quality is reviewed manually.'}

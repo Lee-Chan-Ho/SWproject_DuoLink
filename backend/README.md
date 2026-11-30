@@ -102,3 +102,17 @@ The root keeps the existing 31 operations and adds eight /api/voice operations. 
 New operator tools require an existing media DB and reject game DB paths read-only before opening for writes. import_generated_images.py is dry-run by default and does not grant quality/public approval. Actual imports/Firebase credentials/model workers require separate operational authorization. tools/start_firebase_app.ps1 preserves the unified server and frozen Python/Node resolvers, supports RuntimeDirectory and PythonPath as an alias for PythonExe, and keeps the voice engine off. tools/serve_firebase.py accepts an explicit runtime directory or DUOLINK_RUNTIME_DIRECTORY without changing existing configured paths.
 
 New synthetic real HTTP/component UI validation: python tools/validation/validate_role_a_updates.py --artifacts-dir <private-output> --label <new-label> --node <portable-node.exe> --browser. The fixture Vite config and e2e-fixtures HTML are validation-only; the product entry does not import the synthetic identity adapter. No real Firebase/model/personal audio is used.
+
+
+## Preserving regression output
+
+`python tools/run_backend_checks.py --output <new-private-run-directory>` requires a
+new output path. Existing result directories, empty directories, files and path
+collisions are rejected before any child suite starts. The default
+`.local/backend-checks` works once; repeat runs must select a new `--output` path.
+Do not delete or reuse prior evidence to make a run succeed.
+
+The successful output layout is unchanged: `scenarios.txt`, suite `.txt`/`.xml`,
+`summary.json`, and independent runtime children. Existing readers of those files
+can keep using the explicitly selected run directory. Direct pytest runs also
+protect missing default Game/Media DBs; no seed DB is required for a clean checkout.

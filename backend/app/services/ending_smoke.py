@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 import time
 from fastapi.testclient import TestClient
-from app.main import create_app
+from app.services.smoke_runtime import create_app, output_path
 from app.services.game_director import safe_korean
 from app.services.smoke_diagnostics import blocked_action, quality_detail, quality_summary, timing_summary
 
@@ -116,7 +116,7 @@ def run_route(db, ending, save=lambda: None, provider=None, report=None):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--ending', choices=['all','NORMAL','BAD','HAPPY'], default='all')
-    p.add_argument('--output', type=Path, default=Path('data/ending_smoke_v82_result.json'))
+    p.add_argument('--output', type=Path, default=output_path('ending_smoke_v82_result.json'))
     args=p.parse_args(); args.output.parent.mkdir(parents=True, exist_ok=True)
     report={'benchmark_version':'8.2','routes':[], 'all_endings_passed':False}
     def save():
