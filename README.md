@@ -1,91 +1,165 @@
 # 듀오링크 (DuoLink)
 
-PC 웹 기반 AI 인터랙티브 연애 시뮬레이션입니다. 최종 시나리오 **우리의 마지막 학기**는 사전 설계된 사건과 AI의 일상 대화를 결합하며 자연어 자유 채팅으로 진행합니다. 실제 게임 상태는 Action Resolver와 Game Director의 검증을 거쳐 저장합니다.
+듀오링크는 PC 웹에서 플레이하는 AI 인터랙티브 연애 시뮬레이션입니다. **우리의 마지막 학기**에서 플레이어는 한서윤과 자유롭게 대화하며 팀 프로젝트, 진로 고민, 졸업을 함께 겪습니다. Ollama로 생성한 한국어 대화와 사전에 설계한 이야기가 한 게임에서 이어집니다.
 
-현재 GitHub 제품과 S1~S3 독립 후보의 반영 여부·검증 결과는 [PROJECT_STATUS](docs/PROJECT_STATUS.md)를 확인합니다. 후보의 성공을 이미 배포된 제품의 성공으로 간주하지 않습니다.
+## 프로젝트 기본 정보
 
-## 개발 문서
+| 항목 | 내용 |
+| --- | --- |
+| 프로젝트명 | 듀오링크(DuoLink) |
+| 개발 기간 | 2026.11.06 ~ 2026.12.11 |
+| 소속 | 선문대학교 AI소프트웨어학과 |
+| 개발 인원 | 2명 |
+| 플랫폼 | PC Web |
+| 프로젝트 유형 | SW프로젝트 응용 |
 
-- [AGENTS.md](AGENTS.md): Codex 공통 지침과 작업 전후 절차
-- [PROJECT_OVERVIEW](docs/PROJECT_OVERVIEW.md): 게임·역할·구조·구현과 계획 구분
-- [PROJECT_STATUS](docs/PROJECT_STATUS.md): 현재 제품 기준·후보·시험·제한·다음 시작점
-- [DEVELOPMENT_PLAN](docs/DEVELOPMENT_PLAN.md): S1~S3와 후속 D2/D3·9.5·9.6·10
-- [DEVELOPMENT_HISTORY](docs/DEVELOPMENT_HISTORY.md): 주요 결정·실패·보존 교훈
+## 개발 목적과 차별점
 
-기존 [Backend 안내](backend/README.md), [게임 계약](docs/API_CONTRACT.md), [로컬 게임 연결](docs/FRONTEND_BACKEND_LOCAL.md), [미디어 계약](contracts/media-api.md), [통합 전달 요약](docs/INTEGRATION_HANDOFF.md)도 보존합니다. 역사적 문서의 시험 개수·기능 현황보다 PROJECT_STATUS의 최신 구분을 우선 확인합니다.
+정해진 선택지 대신 자기 말로 이야기를 진행하는 게임을 만드는 것이 목표입니다. 주요 사건과 엔딩은 사전에 설계하고, 일상 대화와 반응은 Story AI가 제안합니다. 실제 발화와 서로의 동의, 현재 장소, 사건 조건을 서버가 확인한 뒤 게임 상태를 갱신합니다. 장면에 어울리는 대사와 일관된 진행을 함께 구현하기 위한 구조입니다.
 
-## 기술 및 기능
+## 우리의 마지막 학기
 
-- Python 3.13.2, FastAPI/Pydantic/SQLite. 단일 API 진입점은 `backend/app/main.py`이며 게임/미디어 DB는 별도입니다.
-- React/TypeScript/Vite/Zod. Node `>=24.15.0 <25`, 검증에 사용한 Node는 24.15.0입니다.
-- Story AI는 Ollama `qwen3.5:9b` Q4_K_M을 사용합니다. 검증 GPU는 RTX3060 12GB이며 최소 사양을 보장하는 의미는 아닙니다.
-- 최종 시나리오 엔진, 관계/점수·동의/이동·사건/세 엔딩, 프로필, Memory, LOG·새 게임·이어하기가 독립 후보에 구현되어 있습니다.
-- 기존 `director_demo` 등 시나리오와 기존 API를 유지합니다. 최종 API는 명시적 opt-in입니다.
-- Image Manager·자산 승인·ComfyUI 계약·Firebase 화면·Voice API/worker 기반은 존재합니다. 최종 게임의 실제 승인 이미지·생성·음성·Firebase UID 연결은 후속 통합 대상입니다.
+현대 한국 대학교의 4학년 마지막 학기. 교양 수업에서 처음 만난 두 사람이 같은 팀이 되면서 이야기가 시작됩니다. 프로젝트를 준비하고 각자의 진로와 졸업 이후를 고민하는 동안 관계가 달라집니다. 전체 시나리오는 **6개 챕터, 메인 사건 18개, 서브 사건 12개, 주요 장소 8곳**으로 구성되며 NORMAL, BAD, HAPPY 세 엔딩을 지원합니다.
 
-## 기존 환경에서 최종 게임 실행
+**한서윤**은 시각디자인학과 4학년인 23세 대학생입니다. 책임감 있고 신중하며 브랜드와 콘텐츠 디자인 분야의 진로를 고민합니다. 첫 만남에는 존댓말을 사용하고 관계가 달라지면서 말투도 변합니다. 플레이어는 자신의 이름과 선택 프로필을 설정하고 한국어 자유 채팅으로 행동과 의사를 표현합니다. 캐릭터는 게임 안에서 실제로 알게 된 프로필 정보와 확정된 경험을 기억합니다.
 
-아래 최종 서버 런처는 S3에서 실제 CLI 기동·health·API surface·세션/프로필/final 조회로 확인했습니다. 실제 게임 턴은 Ollama GPU 연산을 사용하므로 **시작 직전 사용자 GPU 승인이 필요합니다**. 기존 게임/프로그램을 종료하지 않습니다. 모델 다운로드·교체와 패키지 설치/갱신은 이 실행 절차에 포함하지 않습니다.
+## 주요 기능
 
-저장소 루트의 PowerShell에서 기존 설치 Python 경로를 지정하고 새 외부 runtime을 사용합니다.
+| 기능 | 현재 제공 범위 |
+| --- | --- |
+| 프로필과 자유 채팅 | 이름을 입력하고 전공·희망 진로 등 선택 정보를 설정한 뒤 실제 Ollama와 대화 |
+| 스토리 진행 | 챕터와 사건, 관계의 변화, 상호 동의에 따른 장소 이동, 세 엔딩 |
+| Memory | 세션에서 공개된 정보와 확정된 사건·약속의 회상 |
+| 저장과 복구 | 새 게임, 대화 LOG, 같은 탭에서 새로고침 후 이어하기, 연결 오류 시 요청 재시도 |
+| 개발용 데모 | 기존 `director_demo`를 보존. 최종 스토리와 별개로 게임 API와 엔진 연동을 확인하는 짧은 검증용 시나리오 |
+
+## 시스템 아키텍처
+
+```mermaid
+flowchart LR
+    WEB["React · 프로필, 자유 채팅, LOG"] <-->|게임 API| API["FastAPI · 세션 및 턴 처리"]
+    API --> TURN["FinalTurnProcessor"]
+    GAME_DB["게임 SQLite · 상태, 대화, 요청 결과"] -->|세션 상태와 기억| API
+    TURN -->|회상 질문만 있는 경우| RECALL["Memory · 확정 기록으로 직접 응답"]
+    TURN -->|일반 대화 또는 행동| AI["Story AI · Ollama"]
+    AI --> RESOLVER["Action Resolver · 발화와 문맥 검증"]
+    RESOLVER --> DIRECTOR["Game Director · 동의와 상태 변경 승인"]
+    DIRECTOR --> SAVE["턴 저장 · 대화, 상태 버전, 요청 결과"]
+    RECALL --> SAVE
+    SAVE --> GAME_DB
+    API --- MEDIA["미디어 및 음성 API 기반"]
+    MEDIA --> MEDIA_DB["별도 미디어 SQLite"]
+```
+
+회상 질문만 처리하는 턴은 Story AI를 호출하지 않습니다. 대화 로그, 상태 버전과 요청 결과는 기록하되 관계 점수나 사건 진행은 바뀌지 않습니다. 기억 질문에 행동이 섞인 경우 행동은 일반 모델·검증 경로를 거칩니다. 두 경로 모두 턴을 SQLite 트랜잭션으로 저장하고 FastAPI가 결과를 웹에 돌려줍니다.
+
+## 기술 스택
+
+- **게임 서버** — Python, FastAPI, Pydantic, SQLite
+- **웹** — React, TypeScript, Vite, Zod
+- **Story AI** — 로컬 Ollama, 검증 모델 `qwen3.5:9b` (Q4_K_M)
+- **미디어·인증·음성 기반** — Image Manager, ComfyUI 워크플로, Firebase, Voice API와 worker
+- **검증** — pytest, Vitest, Playwright
+
+## 디렉터리 구조
+
+```text
+backend/          FastAPI 앱, 게임 엔진 및 API 시험
+frontend/         React 게임과 미디어·관리 화면
+game_data/        최종 시나리오와 기존 데모 데이터
+contracts/        게임·장면·미디어·음성 계약
+tools/            로컬 실행과 격리 검증 도구
+workflows/        ComfyUI 워크플로
+infrastructure/   인프라 설정
+voice-engine/     별도 음성 실행 환경
+docs/             프로젝트 문서와 개발 안내
+experiments/      개발 체크포인트
+```
+
+## 설치 환경과 실행 방법
+
+### 준비
+
+검증에 사용한 환경은 Windows PowerShell, Python **3.13.2**, Node.js **24.15.0**입니다. 프런트엔드의 Node 지원 범위는 `>=24.15.0 <25`입니다. 실제 플레이에는 별도로 실행 중인 Ollama와 이미 설치된 `qwen3.5:9b` 모델이 필요합니다. `ollama list`로 설치된 모델을 확인할 수 있습니다. RTX 3060 12GB에서 검증했으며 최소 요구 사양은 별도로 확인되지 않았습니다.
+
+S3는 기존에 설치된 의존성을 사용했습니다. 아래 명령은 새 전용 환경에서 lock 파일로 의존성을 준비하는 예시이며, S3에서 신규 설치로 재현하지는 않았습니다.
 
 ```powershell
-# 기존 설치 환경의 Python 전체 경로를 직접 지정한다.
-$env:DUOLINK_PYTHON = '<기존 Python 환경의 python.exe 전체 경로>'
-$env:DUOLINK_RUNTIME = Join-Path $env:TEMP ('duolink-final-' + [guid]::NewGuid())
+uv sync --frozen --python 3.13.2 --project backend
+Push-Location frontend
+npm ci
+Pop-Location
+```
+
+### 1. Backend 실행
+
+저장소 루트에서 실행합니다. `DUOLINK_PYTHON`에는 Backend 의존성이 설치된 Python 실행 파일을 지정합니다. 아래 런처는 격리된 저장 경로를 사용하며 최종 게임 API와 실제 Ollama 모드를 활성화합니다.
+
+#### 처음 실행할 때 — 새 runtime 만들기
+
+```powershell
+$env:DUOLINK_PYTHON = '<설치된 Backend Python 실행 파일 경로>'
+$env:DUOLINK_RUNTIME = Join-Path $env:LOCALAPPDATA ('DuoLink/play-' + [guid]::NewGuid())
+Write-Output $env:DUOLINK_RUNTIME
 & $env:DUOLINK_PYTHON -B tools/serve_final_story.py --runtime $env:DUOLINK_RUNTIME --port 8000
 ```
 
-`DUOLINK_RUNTIME`은 제품 소스·기존 사용자 데이터·기존 시험 증거와 겹치지 않아야 합니다. 이어하기는 **동일한 이 게임 runtime**으로 재기동할 때 유지됩니다. 새 runtime은 새 저장소입니다. 런처는 Game/Media DB, assets/voice, TEMP/TMP를 분리하고 SQLite audit guard를 적용합니다. 기존 사용자 DB 경로를 넣지 않습니다.
+기존 설치 환경과 별도 runtime을 사용한 런처 기동은 S3에서 검증했습니다. 런처가 저장소 밖의 runtime 디렉터리를 준비합니다. 저장이 시작되면 게임 DB(`game.sqlite3`)와 미디어 DB(`media.sqlite3`)가 그 아래에 분리됩니다. 나중에 이어하기 위해 출력된 경로를 기록하세요.
 
-런처는 `DUOLINK_FINAL_API=1`, `DUOLINK_STORY_MODE=director`, 모델 `qwen3.5:9b`, context4096, timeout60초를 명시합니다. 현재 provider는 num_predict256·temperature0.2·seed42·think=false를 사용합니다. 실제 Ollama가 별도로 실행 중이고 해당 모델이 이미 설치되어 있어야 하며 implicit Mock fallback은 없습니다. 서버를 기동하는 것만으로 모델 로딩/추론을 실행하지는 않습니다. 운영 Firebase/S3·ComfyUI·Voice/TTS는 비활성화합니다.
+#### 이어서 실행할 때 — 기존 runtime 사용하기
 
-별도 PowerShell에서 frontend로 이동합니다. 아래 Node 경로 역시 **기존 설치 환경**으로 지정합니다. 이 Vite 실행 방식은 실제 웹 시험에서 사용했습니다.
+```powershell
+$env:DUOLINK_PYTHON = '<설치된 Backend Python 실행 파일 경로>'
+$env:DUOLINK_RUNTIME = '<처음 실행 시 기록한 플레이용 runtime 디렉터리>'
+if (-not (Test-Path -LiteralPath (Join-Path $env:DUOLINK_RUNTIME 'game.sqlite3') -PathType Leaf)) {
+    throw '이 경로에 기존 게임 저장 파일이 없습니다.'
+}
+& $env:DUOLINK_PYTHON -B tools/serve_final_story.py --runtime $env:DUOLINK_RUNTIME --port 8000
+```
+
+`--runtime`에는 이전 플레이의 디렉터리를 넣습니다. 기존 사용자 DB 파일을 직접 지정하지 마세요. Backend를 다시 실행한 뒤 Frontend도 같은 주소에서 열고, 게임 세션 정보가 남아 있는 브라우저 탭에서 이어합니다. 일반 대화와 행동 턴은 실제 Ollama를 사용하며 호출 실패 시 모의 응답으로 전환하지 않습니다. 팀 검증의 GPU 사용 절차는 [AGENTS.md](AGENTS.md)를 따릅니다.
+
+### 2. Frontend 실행
+
+별도 PowerShell을 저장소 루트에서 열고 실행합니다. S3 브라우저 시험에서 사용한 로컬 Vite 실행 방식입니다.
 
 ```powershell
 Set-Location frontend
-$env:DUOLINK_NODE = '<기존 Node 환경의 node.exe 전체 경로>'
+$env:DUOLINK_NODE = '<설치된 Node.js 실행 파일 경로>'
 $env:VITE_GAME_API_MODE = 'backend'
 $env:DUOLINK_API_TARGET = 'http://127.0.0.1:8000'
 Remove-Item Env:VITE_AUTH_MODE -ErrorAction SilentlyContinue
 & $env:DUOLINK_NODE node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-http://127.0.0.1:5173 에서 이름(필수), 나이23/4학년/2학기(기본), 선택 정보로 최종 게임을 만듭니다. `?scenario=director_demo`로 기존 데모도 유지합니다. 자유 채팅과 LOG·새로고침/이 탭 이어하기를 지원합니다. sessionStorage는 탭별 저장이며 브라우저 종료 후 계정 영구 저장과 다릅니다. 정확한 점수·미래 조건은 일반 화면에 숨기고 프런트엔드가 진행을 결정하지 않습니다.
+[최종 게임 열기](http://127.0.0.1:5173/)에서 이름을 입력하고 게임을 시작하세요. [개발용 데모 열기](http://127.0.0.1:5173/?scenario=director_demo)로 기존 데모도 실행할 수 있습니다. 이어하기는 같은 runtime과 세션 정보가 남아 있는 브라우저 탭을 사용합니다. 새 탭에서 세션을 자동으로 가져오거나 계정에 영구 저장하는 기능은 후속 범위입니다. 서버는 각각 실행한 PowerShell에서 `Ctrl+C`로 종료합니다.
 
-## 기본 앱과 설정
+## 개발 현황과 검증 결과
 
-최종 게임을 활성화하지 않은 기본 factory는 기존 API surface를 유지합니다. 최종 opt-in은 `/final`, `/profile` 두 operation을 추가합니다. 실제 operation 수와 검증 결과는 PROJECT_STATUS에 기록합니다. 다음 기본 서버 명령은 기존 문서의 실행 예시이며 S3에서 별도 CLI로 재실행하지 않았습니다. 최종 게임은 위에서 확인한 전용 런처를 사용합니다.
+**S3는 GitHub의 `integration/duolink` 브랜치에 반영됐습니다.**
 
-```powershell
-& $env:DUOLINK_PYTHON tools/serve_api.py --port 8000
-```
+| 검증 | S3 결과 |
+| --- | --- |
+| Backend | 최종 Memory 보완에서 **961개 통과**. 기존 시험 928개를 포함하고 신규 시험 33개를 추가 |
+| Frontend | 앞선 보완에서 **255개 통과**. 최종 릴리스는 Frontend 파일 동일성을 확인해 시험·TypeScript·빌드 결과 재사용 |
+| 실제 Ollama와 게임 API | S3의 앞선 검증에서 정상 HTTP 턴으로 NORMAL 30턴, BAD 23턴, HAPPY 60턴 완주 |
+| 실제 React와 Ollama | 브라우저 입력으로 같은 세션에서 HAPPY 73턴 완주. Memory 보완 후에는 같은 세션의 59턴 체크포인트에서 후반 22턴과 HAPPY 종료를 다시 검증 |
 
-`backend/.env.example`은 설정 안내이며 `.env`를 자동 로드하지 않습니다. 환경 변수는 실행 프로세스에 명시합니다. 기본 story mode는 mock이고 Firebase/S3·미디어 생성·개발 Ollama bridge는 비활성화됩니다. verifier가 없으면 브라우저 미디어 API는 차단됩니다. Firebase 화면의 기존 Mock 게임을 B 세션 소유권과 자동 연결하지 않습니다.
+Image Manager와 자산 승인 기능, ComfyUI 계약, Firebase 로그인 화면, Voice API와 worker 기반이 있습니다. 최종 게임의 장면은 현재 임시 표시를 사용합니다. 승인 이미지와 실제 음성의 연결, Firebase 계정과 게임 세션 소유권 연결, 운영 서비스 검증은 후속 범위입니다. 자세한 검증과 판정 이력은 [현재 상태](docs/PROJECT_STATUS.md)와 [개발 이력](docs/DEVELOPMENT_HISTORY.md)에 기록합니다.
 
-## 설치·시험 안내
+## 향후 개발 계획
 
-이번 S1~S3 검증은 기존 설치 의존성을 재사용했고 새 설치/갱신을 실행하지 않았습니다. 아래는 **새 전용 환경을 준비할 때의 예시**이며 이번 검증에서 새 설치로 재현한 명령은 아닙니다. 기존 환경에 임의 덧설치하지 말고 설치 권한과 lock 파일을 먼저 확인합니다.
+수동 플레이에서는 유사 대사와 캐릭터 취향이 반복되고, 실제 이동 상태와 대사가 어긋날 가능성이 관찰됐습니다. 어떤 자연어 표현이 사건을 이어가는지 파악하기 어렵거나 다음 챕터로 이어지는 안내가 부족한 경우도 있었습니다. S3의 기술 검증 결과는 유지합니다. **S4는 이 사용성 문제를 다루기 위한 제안**이며 세부 설계와 구현은 아직 확정되지 않았습니다.
 
-```powershell
-uv sync --frozen --python 3.13.2 --project backend
-# frontend의 새 전용 환경에서만:
-# npm ci
-```
+기존 후속 계획에는 D2/D3 이미지 생성 환경 검증, 9.5 최종 게임 이미지 연동, 9.6 인증·음성 연동, 10 최종 검증과 제출이 포함됩니다. [개발 계획](docs/DEVELOPMENT_PLAN.md)
 
-회귀 실행 도구는 저장소 루트에서 사용합니다. 출력은 기존 자료와 겹치지 않는 새 경로로 지정합니다. 실제 검증은 같은 도구와 별도 runtime/basetemp로 수행했습니다.
+## 팀과 역할 분담
 
-```powershell
-$env:DUOLINK_CHECK_OUTPUT = Join-Path $env:TEMP ('duolink-check-' + [guid]::NewGuid())
-& $env:DUOLINK_PYTHON -B tools/run_backend_checks.py --output $env:DUOLINK_CHECK_OUTPUT
-```
+- **김준혁 (역할 A)** — 캐릭터와 웹의 시각 디자인, 이미지 자산, Image Manager·ComfyUI, 미디어 관리자, Firebase 인증, Voice AI·TTS
+- **이찬호 (역할 B)** — 시나리오와 게임 엔진, Story AI·Action Resolver·Game Director·Memory, 게임 API와 저장, 게임 화면 연동과 제품 통합
 
-Frontend의 `npm test`, `npm run typecheck`, `npm run build`는 각각 Vitest·TypeScript·Vite 빌드 스크립트입니다. 검증에서는 기존 Node로 해당 도구를 호출하고 cache/build 출력을 격리했습니다. 평상시 명령 실행도 기존 결과를 덮어쓰지 않도록 새 검증 경로를 사용합니다. GPU/외부 서비스를 사용하는 Playwright 설정은 일반 CPU 회귀와 구분하고 별도 승인 없이 실행하지 않습니다.
+## 관련 개발 문서
 
-## 역할 A 후속 기능과 공개 범위
-
-이미지 가져오기·자산 승인·관리자 원본 접근 이력 및 비공개 Voice 프로필/작업/취소/삭제 기반을 보존합니다. [A 체크포인트](docs/FRONTEND_CHECKPOINT.md), [후속 개발 기록](experiments/a-followup-code-2026-11-29.md), [Voice 계약](contracts/voice-api.md), [격리 엔진 안내](voice-engine/README.md)을 확인합니다.
-
-API 시작 시 이미지·음성 worker를 자동 실행하지 않습니다. DEVELOPMENT_CONFIRMED는 B 확정 대사/소유권 증명이 아니므로 제품 합성은 차단됩니다. 최종 장면은 승인 자산 연결 전 placeholder이며 generation_allowed=False를 유지합니다. 실제 Media scene/context 소유권 검증을 약화하지 않습니다.
-
-자격 증명·실제 사용자 대화/DB·개인 미디어·비공개 실행 로그/보고서·전체 증거 inventory·모델 바이너리는 저장소에 등록하지 않습니다. 실제 integration 반영·commit/push는 코드·문서 후보 검토 후 별도 승인합니다.
+- [프로젝트 개요](docs/PROJECT_OVERVIEW.md) · [현재 상태](docs/PROJECT_STATUS.md) · [개발 계획](docs/DEVELOPMENT_PLAN.md) · [개발 이력](docs/DEVELOPMENT_HISTORY.md)
+- [개발 작업 규칙](AGENTS.md) · [Backend 실행과 검증](backend/README.md) · [로컬 게임 연결](docs/FRONTEND_BACKEND_LOCAL.md) · [통합 인계](docs/INTEGRATION_HANDOFF.md)
+- [게임 API](docs/API_CONTRACT.md) · [장면 계약](contracts/scene.md) · [미디어 API](contracts/media-api.md) · [음성 API](contracts/voice-api.md) · [음성 엔진](voice-engine/README.md)
