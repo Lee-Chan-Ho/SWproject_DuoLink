@@ -1,0 +1,61 @@
+[
+  {
+    "ending_id": "NORMAL",
+    "title": "노말 엔딩",
+    "description": "교제에 이르지 못하고 이야기 종료",
+    "character_id": "character_01",
+    "conditions": {
+      "completed_events": [
+        "event_04"
+      ],
+      "relationships": [
+        {
+          "character_id": "character_01",
+          "statuses": [
+            "NEW",
+            "ACQUAINTED",
+            "FRIENDS"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "ending_id": "BAD",
+    "title": "배드 엔딩",
+    "description": "교제 후 이별",
+    "character_id": "character_01",
+    "conditions": {
+      "completed_events": [
+        "event_04"
+      ],
+      "relationships": [
+        {
+          "character_id": "character_01",
+          "statuses": [
+            "BROKEN_UP"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "ending_id": "HAPPY",
+    "title": "해피 엔딩",
+    "description": "교제 후 프로포즈 수락",
+    "character_id": "character_01",
+    "conditions": {
+      "completed_events": [
+        "event_04"
+      ],
+      "relationships": [
+        {
+          "character_id": "character_01",
+          "statuses": [
+            "ENGAGED"
+          ]
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,61 @@
+[
+  {
+    "ending_id": "NORMAL",
+    "title": "좋은 추억으로",
+    "description": "연애 이력 없이 졸업 후 각자의 길을 선택한다.",
+    "character_id": "character_01",
+    "conditions": {
+      "completed_events": [
+        "event_14_after_graduation"
+      ],
+      "relationships": [
+        {
+          "character_id": "character_01",
+          "statuses": [
+            "NEW",
+            "ACQUAINTED",
+            "FRIENDS"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "ending_id": "BAD",
+    "title": "여기까지인가 봐",
+    "description": "실제 연애 이후 명확한 이별이다.",
+    "character_id": "character_01",
+    "conditions": {
+      "completed_events": [
+        "event_07_feelings"
+      ],
+      "relationships": [
+        {
+          "character_id": "character_01",
+          "statuses": [
+            "BROKEN_UP"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "ending_id": "HAPPY",
+    "title": "우리의 새로운 시작",
+    "description": "미래에 합의하고 실제 청혼을 수락한다.",
+    "character_id": "character_01",
+    "conditions": {
+      "completed_events": [
+        "event_18_proposal"
+      ],
+      "relationships": [
+        {
+          "character_id": "character_01",
+          "statuses": [
+            "ENGAGED"
+          ]
+        }
+      ]
+    }
+  }
+]

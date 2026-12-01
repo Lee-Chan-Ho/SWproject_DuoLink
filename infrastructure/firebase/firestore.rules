@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Initial API-only design. Server SDKs bypass these rules and MUST enforce
+    // verified identity, fresh role/status and owner/epoch checks themselves.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

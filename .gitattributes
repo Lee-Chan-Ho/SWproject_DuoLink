@@ -1,0 +1,8 @@
+/.gitattributes text eol=lf
+/experiments/model-lock.json text eol=lf
+/workflows/comfyui/registry-v1.json text eol=lf
+/workflows/comfyui/scene/zimage-scene-v1.json text eol=lf
+/workflows/comfyui/character/zimage-portrait-birefnet-v1.json text eol=lf
+/workflows/comfyui/character_variant/zimage-img2img-v1.json text eol=lf
+/workflows/comfyui/postprocess/birefnet-rgba-v1.json text eol=lf
+/workflows/comfyui/postprocess/layer-composite-v1.json text eol=lf

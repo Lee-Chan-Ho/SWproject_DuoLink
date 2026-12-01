@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "scenario_id": "duolink_final",
+  "scenario_version": 1,
+  "title": "우리의 마지막 학기",
+  "description": "현대 한국 가상 대학교 4학년 마지막 학기. 9월 2일 현대사회와 커뮤니케이션 교양 수업 3조에서 한서윤과 처음 만나 팀 프로젝트를 시작한다.",
+  "rules": [
+    "주요 사건과 엔딩은 서버가 검증한다",
+    "일상 대화는 AI가 제안하며 실제 상태 변경 권한은 없다",
+    "서로의 진로와 명시적인 동의, 거절을 존중한다",
+    "고정 주요 사건과 자유 채팅을 혼합한다"
+  ],
+  "initial_location_id": "loc_classroom",
+  "initial_character_id": "character_01",
+  "initial_event_id": "event_01_first_meeting"
+}

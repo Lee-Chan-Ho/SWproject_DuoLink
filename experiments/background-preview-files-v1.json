@@ -1,0 +1,16 @@
+[
+  {
+    "file": "frontend/public/media/backgrounds/office-daylight-v1.png",
+    "width": 1672,
+    "height": 941,
+    "bytes": 2044341,
+    "sha256": "a6267ce15379aac5a39e186bb3da107444ae7061e67bee402a38a5ca9fc8cfe0"
+  },
+  {
+    "file": "frontend/public/media/backgrounds/school-courtyard-v1.png",
+    "width": 1672,
+    "height": 941,
+    "bytes": 2998804,
+    "sha256": "be6de5c28b1ddd95cfd2b276dad48944248c9debfc86029949fd25ff941cc318"
+  }
+]

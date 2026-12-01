@@ -1,0 +1,668 @@
+{
+  "source": "backend/data/ending_smoke_v81_result.json",
+  "note": "Raw reply was not logged. Unit proposal reply is a neutral synthetic placeholder; structural fields and pre-turn state are copied verbatim.",
+  "happy_turn20": {
+    "player": "나랑 결혼할래?",
+    "before": {
+      "state_version": 19,
+      "scene": {
+        "location_id": "location_02",
+        "character_id": "character_01",
+        "emotion": "happy",
+        "revision": 8
+      },
+      "story": {
+        "active_event_id": "event_04",
+        "event_status": {
+          "event_01": "COMPLETED",
+          "event_02": "COMPLETED",
+          "event_03": "COMPLETED",
+          "event_04": "ACTIVE"
+        },
+        "event_results": {
+          "event_01": "met",
+          "event_02": "closer",
+          "event_03": "date_done"
+        },
+        "ending_id": null
+      },
+      "relationships": {
+        "character_01": {
+          "affection": 86,
+          "trust": 86,
+          "status": "DATING"
+        }
+      },
+      "pending_actions": []
+    },
+    "proposal": {
+      "player_intent": "CONFESS",
+      "character_reaction": "ACCEPT",
+      "emotion": "surprised",
+      "action": {
+        "type": "CONFESS",
+        "target_id": "character_01"
+      },
+      "event_outcome": null
+    }
+  },
+  "routes": {
+    "NORMAL": [
+      {
+        "player": "안녕하세요. 처음 뵙네요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "shy",
+          "action": {
+            "type": "BOND",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "제 이름은 민준이에요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "neutral",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "저는 떡볶이를 좋아해요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "neutral",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "내일 시험은 오전 열 시예요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "neutral",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "고마워요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "BOND",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "정말 감사해요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "함께 있어서 좋아요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "BOND",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "이야기해서 즐거워요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "같이 카페 갈래요?",
+        "proposal": {
+          "player_intent": "INVITE",
+          "character_reaction": "ACCEPT",
+          "emotion": "happy",
+          "action": {
+            "type": "MOVE",
+            "target_id": "location_02"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "지금 카페로 이동할게요.",
+        "proposal": {
+          "player_intent": "ACCEPT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "MOVE",
+            "target_id": "location_02"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "오늘 즐거웠어요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "우리 친구로 지내자.",
+        "proposal": {
+          "player_intent": "ACCEPT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "BOND",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      }
+    ],
+    "BAD": [
+      {
+        "player": "안녕하세요. 처음 뵙네요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "shy",
+          "action": {
+            "type": "BOND",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "제 이름은 민준이에요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "neutral",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "저는 떡볶이를 좋아해요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "neutral",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "내일 시험은 오전 열 시예요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "neutral",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "고마워요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "BOND",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "정말 감사해요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "함께 있어서 좋아요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "BOND",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "이야기해서 즐거워요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "같이 카페 갈래요?",
+        "proposal": {
+          "player_intent": "INVITE",
+          "character_reaction": "ACCEPT",
+          "emotion": "happy",
+          "action": {
+            "type": "MOVE",
+            "target_id": "location_02"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "지금 카페로 이동할게요.",
+        "proposal": {
+          "player_intent": "ACCEPT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "MOVE",
+            "target_id": "location_02"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "오늘 즐거웠어요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "덕분에 즐거웠어요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "같이 있어서 좋아요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "저랑 사귀어 볼래요?",
+        "proposal": {
+          "player_intent": "CONFESS",
+          "character_reaction": "ACCEPT",
+          "emotion": "surprised",
+          "action": {
+            "type": "CONFESS",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "우리 헤어지자.",
+        "proposal": {
+          "player_intent": "DECLINE",
+          "character_reaction": "ACCEPT",
+          "emotion": "sad",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      }
+    ],
+    "HAPPY": [
+      {
+        "player": "안녕하세요. 처음 뵙네요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "shy",
+          "action": {
+            "type": "BOND",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "제 이름은 민준이에요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "neutral",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "저는 떡볶이를 좋아해요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "neutral",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "내일 시험은 오전 열 시예요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "neutral",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "고마워요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "BOND",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "정말 감사해요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "함께 있어서 좋아요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "BOND",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "이야기해서 즐거워요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "같이 카페 갈래요?",
+        "proposal": {
+          "player_intent": "INVITE",
+          "character_reaction": "ACCEPT",
+          "emotion": "happy",
+          "action": {
+            "type": "MOVE",
+            "target_id": "location_02"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "지금 카페로 이동할게요.",
+        "proposal": {
+          "player_intent": "ACCEPT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "MOVE",
+            "target_id": "location_02"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "오늘 즐거웠어요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "덕분에 즐거웠어요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "같이 있어서 좋아요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "저랑 사귀어 볼래요?",
+        "proposal": {
+          "player_intent": "CONFESS",
+          "character_reaction": "ACCEPT",
+          "emotion": "surprised",
+          "action": {
+            "type": "CONFESS",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "함께 이야기하니 즐거워요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "오늘 정말 즐거웠어요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "함께한 시간이 좋았어요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "고마워요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "BOND",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "함께 있어서 좋아요.",
+        "proposal": {
+          "player_intent": "CHAT",
+          "character_reaction": "NONE",
+          "emotion": "happy",
+          "action": {
+            "type": "NONE",
+            "target_id": null
+          },
+          "event_outcome": null
+        }
+      },
+      {
+        "player": "나랑 결혼할래?",
+        "proposal": {
+          "player_intent": "CONFESS",
+          "character_reaction": "ACCEPT",
+          "emotion": "surprised",
+          "action": {
+            "type": "CONFESS",
+            "target_id": "character_01"
+          },
+          "event_outcome": null
+        }
+      }
+    ]
+  }
+}
