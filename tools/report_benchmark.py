@@ -4,12 +4,13 @@ import csv
 import html
 import json
 from pathlib import Path
+from urllib.parse import quote
 
 
 def export(folder: Path) -> int:
-    records = [json.loads(path.read_text(encoding="utf-8"))
+    records = [(path.parent.name, json.loads(path.read_text(encoding="utf-8")))
                for path in sorted(folder.glob("*/result.json"))]
-    records.sort(key=lambda record: (record["case"]["id"], record["started_at"]))
+    records.sort(key=lambda entry: (entry[1]["case"]["id"], entry[1]["started_at"]))
     fields = ["case", "run_id", "status", "width", "height", "total_seconds",
               "generation_roundtrip_seconds", "peak_device_memory_mib", "bytes",
               "has_transparent_pixels"]
@@ -17,7 +18,7 @@ def export(folder: Path) -> int:
     with (folder / "summary.csv").open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
-        for record in records:
+        for run_folder, record in records:
             case = record["case"]
             files = record.get("files", [])
             writer.writerow({
@@ -27,15 +28,20 @@ def export(folder: Path) -> int:
                 "bytes": sum(item["bytes"] for item in files),
                 "has_transparent_pixels": any(item.get("has_transparent_pixels", False) for item in files),
             })
-            # Resolve only the locally generated file naming scheme inside each run folder.
+            # Report links stay inside the corresponding run folder.
             run_id = record["run_id"]
             if len(run_id) != 32 or any(letter not in "0123456789abcdef" for letter in run_id):
                 raise ValueError("Invalid run identifier")
+            filenames = [item.get("path", f"image_{index:02d}.png")
+                         for index, item in enumerate(files)]
+            if any("/" in name or "\\" in name or not name.endswith(".png")
+                   for name in filenames):
+                raise ValueError("Invalid image filename")
             picture = "".join(
-                f'<figure><img loading="lazy" src="{run_id}/image_{index:02d}.png" alt="Generated candidate">'
+                f'<figure><img loading="lazy" src="{quote(run_folder)}/{quote(name)}" alt="Generated candidate">'
                 f'<figcaption>{html.escape(item["mode"])} · {item["bytes"]} bytes · '
                 f'alpha={html.escape(str(item.get("alpha_extrema")))}</figcaption></figure>'
-                for index, item in enumerate(files)
+                for name, item in zip(filenames, files)
             )
             seconds = record.get("total_seconds", 0)
             cards.append(f'<article><h2>{html.escape(case["id"])}</h2>{picture}'

@@ -3,6 +3,8 @@ AI-powered interactive romance simulation with free-form dialogue
 
 브랜치 저장 범위와 제외 기준은 [FRONTEND_CHECKPOINT](docs/FRONTEND_CHECKPOINT.md)를 따른다. 별도 Spec Kit 원본과 실행 데이터는 포함하지 않는다.
 
+최종 스토리의 Firestore 이미지 조회와 Ollama·ComfyUI 실행 방식은 [A 파트 시나리오 이미지 인계](docs/a-story-artwork-handoff.md)에 정리했다.
+
 ## 앱·서버 개발 기반
 
 ### 현재 실제 계정 웹
