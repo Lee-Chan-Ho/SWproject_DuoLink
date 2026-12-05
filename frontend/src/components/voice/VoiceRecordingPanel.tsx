@@ -3,14 +3,14 @@ import { MAX_RECORDING_BYTES, MAX_RECORDING_SECONDS, MIN_RECORDING_SECONDS } fro
 import type { VoiceProfileControls } from '../../services/voice/useVoiceProfile';
 
 type Capture = { recorder: MediaRecorder; stream: MediaStream; started: number; chunks: Blob[]; bytes: number; invalid: boolean };
-export function VoiceRecordingPanel({ profile, onBack, onCaptureChange }: { profile: VoiceProfileControls; onBack(): void; onCaptureChange(active: boolean): void }) {
+export function VoiceRecordingPanel({ profile, onBack, onCaptureChange, script }: { profile: VoiceProfileControls; onBack?(): void; onCaptureChange(active: boolean): void; script?: string }) {
   const [consent, setConsent] = useState(Boolean(profile.profile)), [phase, setPhase] = useState<'idle' | 'permission' | 'recording' | 'stopping'>('idle');
   const [draft, setDraft] = useState<{ blob: Blob; duration: number } | null>(null), [url, setUrl] = useState('');
   const [elapsed, setElapsed] = useState(0), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const capture = useRef<Capture | null>(null), generation = useRef(0), audio = useRef<HTMLAudioElement>(null);
   const timers = useRef<{ tick?: ReturnType<typeof setInterval>; stop?: ReturnType<typeof setTimeout> }>({});
   const captureChange = useRef(onCaptureChange); captureChange.current = onCaptureChange;
-  const active = phase !== 'idle';
+  const active = phase !== 'idle', canRecord = Boolean(script) || consent;
   useEffect(() => { if (profile.profile) setConsent(true); }, [profile.profile?.createdAt]);
   const clearTimers = () => { clearInterval(timers.current.tick); clearTimeout(timers.current.stop); timers.current = {}; };
   function cancel() {
@@ -42,7 +42,7 @@ export function VoiceRecordingPanel({ profile, onBack, onCaptureChange }: { prof
     document.addEventListener('visibilitychange', hidden); return () => document.removeEventListener('visibilitychange', hidden);
   }, [phase]);
   async function start() {
-    if (!consent || active || profile.busy) return;
+    if (!canRecord || active || profile.busy) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setError('이 브라우저에서 녹음을 사용할 수 없습니다. 마이크 지원 환경에서 다시 열어 주세요.'); return; }
     const revision = ++generation.current;
     audio.current?.pause(); setError(''); setNotice(''); setElapsed(0); setPhase('permission'); captureChange.current(true);
@@ -80,22 +80,22 @@ export function VoiceRecordingPanel({ profile, onBack, onCaptureChange }: { prof
   }
   async function remove() { cancel(); setDraft(null); setNotice(''); if (await profile.remove()) setNotice('저장된 녹음과 내 음성 사용 요청을 삭제했습니다.'); }
   return <section className="voice-recording" aria-label="내 음성 녹음">
-    <button type="button" className="text-button" onClick={onBack}>음성 설정으로 돌아가기</button>
+    {!script && <><button type="button" className="text-button" onClick={onBack}>음성 설정으로 돌아가기</button>
     <h3>녹음 샘플 준비</h3><p>샘플은 이 브라우저의 현재 계정에만 저장됩니다. 서버로 전송하지 않습니다.</p>
     <p className="voice-engine-note">음성 클로닝 엔진 연결 준비 중 · 녹음·미리듣기·사용 요청만 제공하며, 채팅은 기본 TTS 설정을 따릅니다.</p>
     <label className="voice-consent"><input type="checkbox" checked={consent} disabled={profile.busy} onChange={event => {
       setConsent(event.target.checked); if (!event.target.checked) { cancel(); setDraft(null); setNotice(''); if (profile.profile) void remove(); }
-    }} />본인 음성이거나 사용 허가를 받은 음성임을 확인하고, 녹음 및 로컬 저장에 동의합니다.</label>
-    <p className="voice-script">“안녕하세요. 오늘은 새로운 이야기를 시작하려고 합니다. 기쁜 순간도, 조용히 생각하는 순간도 자연스럽게 이야기해 볼게요.”</p>
+    }} />본인 음성이거나 사용 허가를 받은 음성임을 확인하고, 녹음 및 로컬 저장에 동의합니다.</label></>}
+    <p className="voice-script">“{script ?? '안녕하세요. 오늘은 새로운 이야기를 시작하려고 합니다. 기쁜 순간도, 조용히 생각하는 순간도 자연스럽게 이야기해 볼게요.'}”</p>
     <p>조용한 곳에서 5~60초 동안 말해 주세요. 화면을 떠나거나 닫으면 마이크를 중지합니다.</p>
-    <div className="voice-actions"><button type="button" className="secondary-button" disabled={!consent || active || profile.busy} onClick={() => void start()}>녹음 시작</button>
+    <div className="voice-actions"><button type="button" className="secondary-button" disabled={!canRecord || active || profile.busy} onClick={() => void start()}>녹음 시작</button>
       <button type="button" className="secondary-button" disabled={phase !== 'recording'} onClick={stop}>녹음 중지</button>
       {phase === 'permission' && <button type="button" className="text-button" onClick={cancel}>마이크 요청 취소</button>}</div>
     {active && <p role="status">{phase === 'permission' ? '마이크 접근을 기다리고 있습니다…' : phase === 'stopping' ? '녹음을 정리하고 있습니다…' : `녹음 중 ${elapsed}초 / 60초`}</p>}
     {url && <div className="voice-sample"><audio ref={audio} controls={!active} src={url} aria-label="녹음 미리듣기" onPlay={() => captureChange.current(true)} onPause={() => captureChange.current(false)} onEnded={() => captureChange.current(false)} onError={() => { captureChange.current(false); setError('이 녹음을 재생하지 못했습니다. 다시 녹음해 주세요.'); }} />
       <p>{draft ? '저장 전 녹음' : '저장된 녹음'} · {Math.round(draft?.duration ?? profile.profile?.duration ?? 0)}초</p>
-      {draft && <button type="button" className="secondary-button" disabled={!consent || active || profile.busy} onClick={async () => {
-        if (await profile.save(draft.blob, draft.duration)) { setDraft(null); setNotice('이 계정의 녹음 샘플을 저장했습니다. 채팅의 내 음성 사용 요청을 켤 수 있습니다.'); }
+      {draft && <button type="button" className="secondary-button" disabled={!canRecord || active || profile.busy} onClick={async () => {
+        if (await profile.save(draft.blob, draft.duration)) { setDraft(null); setNotice(script ? '녹음 샘플을 저장했습니다.' : '이 계정의 녹음 샘플을 저장했습니다. 채팅의 내 음성 사용 요청을 켤 수 있습니다.'); }
       }}>녹음 샘플 저장</button>}
       <button type="button" className="text-button" disabled={profile.busy || active} onClick={() => void remove()}>녹음 삭제</button>
     </div>}

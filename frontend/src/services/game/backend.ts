@@ -13,7 +13,7 @@ export class BackendGameApi implements GameApi {
   private creating = false;
   protected readonly archive: BackendSessionStorage;
   // Two bounded 180s model calls (including one repair) + transport margin.
-  constructor(private readonly fetcher: typeof fetch = fetch, storage = tabStorage(), private readonly turnTimeout = 370_000) {
+  constructor(protected readonly fetcher: typeof fetch = fetch, storage = tabStorage(), private readonly turnTimeout = 370_000) {
     this.archive = new BackendSessionStorage(storage);
     if (!Number.isFinite(turnTimeout) || turnTimeout <= 0 || turnTimeout > 370_000) throw new Error('Invalid turn timeout');
   }

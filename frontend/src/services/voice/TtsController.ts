@@ -49,6 +49,14 @@ export class TtsController {
     if (this.seen.size > 10000) this.seen = new Set([...this.seen].slice(-5000));
     this.publish(); this.pump();
   }
+  replay(context: string, message: GameMessage) {
+    if (!this.enabled(message.speaker)) return;
+    this.consume(context, [message], true);
+    const id = 'manual:' + message.message_id;
+    if (this.current?.messageId === message.message_id || this.queue.some(item => item.messageId === message.message_id)) return;
+    this.queue.push({ id, messageId: message.message_id, text: message.content, speaker: message.speaker, context });
+    this.publish(); this.pump();
+  }
   preview = () => {
     if (!this.enabled('CHARACTER')) { this.publish('미리듣기는 전체 음성과 NPC 음성을 켠 뒤 사용할 수 있습니다.'); return; }
     if (this.current?.id.startsWith('preview_') || this.queue.some(item => item.id.startsWith('preview_'))) return;

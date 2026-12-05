@@ -2,13 +2,77 @@ import { z } from 'zod';
 import { BackendGameApi } from './backend';
 import { finalSnapshotSchema,playerProfileSchema,profileResultSchema,type PlayerProfile } from '../../types/finalGame';
 import { GameApiError } from './api';
+import { recordingToWav } from '../voice/serverVoice';
+import type { SpeechContext } from '../voice/browserSpeech';
+export type FinalVoiceSample = {profile_id: string; version: number; sessionId: string; blob: Blob; transcript: string};
 const profileRequestSchema = z.strictObject({
  request_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
  expected_state_version: z.number().int().nonnegative(),
  profile: playerProfileSchema,
 });
+const artworkSlots = ['background', 'character', 'cg', 'epilogue'] as const;
+export type ArtworkSlot = typeof artworkSlots[number];
+const artworkSchema = z.strictObject({ slots: z.partialRecord(z.enum(artworkSlots), z.string()) });
 
 export class FinalBackendApi extends BackendGameApi {
+ constructor(fetcher?: typeof fetch, private readonly scopedStorage?: Storage, turnTimeout?: number) {
+  super(fetcher, scopedStorage, turnTimeout);
+ }
+ private get tabStorage() { return this.scopedStorage ?? sessionStorage; }
+ async voiceAvailable(id: string, signal: AbortSignal) {
+  const response = await this.voiceRequest(id, {signal});
+  return response.ok && (await response.json()).available === true;
+ }
+
+ async cloneVoice(sample: FinalVoiceSample, target: {preview: string} | SpeechContext, signal: AbortSignal) {
+  if ('sessionId' in target && target.sessionId !== sample.sessionId) throw new Error('다른 세션의 녹음입니다.');
+  const wav = await recordingToWav(sample.blob).catch(() => {
+   throw new Error('녹음 파일을 읽지 못했어요. 5~60초 분량으로 다시 녹음해 주세요.');
+  });
+  const pcm = new Uint8Array(await wav.arrayBuffer());
+  signal.throwIfAborted();
+  const chunks = [];
+  for (let offset = 0; offset < pcm.length; offset += 8192) {
+   chunks.push(String.fromCharCode(...pcm.subarray(offset, offset + 8192)));
+  }
+  const speech = 'preview' in target ? target : {context_id: target.contextId, message_id: target.messageId};
+  const response = await this.voiceRequest(sample.sessionId, {
+   method: 'POST', signal, headers: {'Content-Type': 'application/json'},
+   body: JSON.stringify({reference: btoa(chunks.join('')), transcript: sample.transcript, ...speech}),
+  });
+  if (!response.ok || response.headers.get('Content-Type') !== 'audio/wav') {
+   const detail = await response.json().catch(() => null);
+   throw new Error(typeof detail?.detail?.message === 'string' ? detail.detail.message : '복제 음성을 만들지 못했어요. 다시 시도해 주세요.');
+  }
+  return response.blob();
+ }
+
+ private voiceRequest(id: string, init: RequestInit & {signal: AbortSignal}) {
+  return this.fetcher.call(globalThis, `/api/sessions/${encodeURIComponent(id)}/final/voice`, {
+   ...init, headers: {...init.headers, Authorization: 'Bearer ' + this.archive.read(id).session_token},
+   redirect: 'error', credentials: 'omit', cache: 'no-store', signal: AbortSignal.any([init.signal, AbortSignal.timeout(68_000)]),
+  });
+ }
+
+ async artwork(id: string, context: string, signal: AbortSignal) {
+  const path = `/sessions/${encodeURIComponent(id)}/final/artwork/${encodeURIComponent(context)}`;
+  const {slots} = this.parse(artworkSchema, await this.request(path, 'GET', undefined, id));
+  if (signal.aborted) return [];
+  return Promise.all(Object.keys(slots).map(async key => {
+   const slot = z.enum(artworkSlots).parse(key);
+   try {
+    const response = await this.fetcher.call(globalThis, `/api${path}?slot=${slot}`, {
+     headers: {Authorization: 'Bearer ' + this.archive.read(id).session_token},
+     redirect: 'error', credentials: 'omit', signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    });
+    if (response.ok && response.headers.get('Content-Type') === 'image/png') {
+     return [slot, await response.blob()] as const;
+    }
+   } catch { /* The conversation remains available without artwork. */ }
+   return null;
+  }));
+ }
+
  async createFinal(profile:PlayerProfile) {
   const created=await this.createSession('duolink_final',crypto.randomUUID(),playerProfileSchema.parse(profile));
   this.selectSession(created.session_id);return this.finalView(created.session_id);
@@ -27,7 +91,7 @@ export class FinalBackendApi extends BackendGameApi {
 
  pendingProfile(id: string) {
   try {
-   const stored = sessionStorage.getItem(this.profileKey(id));
+   const stored = this.tabStorage.getItem(this.profileKey(id));
    return stored === null ? null : profileRequestSchema.parse(JSON.parse(stored));
   } catch {
    throw new GameApiError('PENDING_SAVE_FAILED', '이전 설정 요청을 읽을 수 없습니다.', false);
@@ -41,7 +105,7 @@ export class FinalBackendApi extends BackendGameApi {
   const body = profileRequestSchema.parse({
    request_id: crypto.randomUUID(), expected_state_version: version, profile,
   });
-  try { sessionStorage.setItem(this.profileKey(id), JSON.stringify(body)); }
+  try { this.tabStorage.setItem(this.profileKey(id), JSON.stringify(body)); }
   catch { throw new GameApiError('PENDING_SAVE_FAILED', '설정 요청을 저장하지 못했습니다.', false); }
   return this.submitProfile(id, body);
  }
@@ -57,7 +121,7 @@ export class FinalBackendApi extends BackendGameApi {
  private async submitProfile(id: string, body: z.infer<typeof profileRequestSchema>) {
   const key = this.profileKey(id);
   const clear = () => {
-   if (sessionStorage.getItem(key) === JSON.stringify(body)) sessionStorage.removeItem(key);
+   if (this.tabStorage.getItem(key) === JSON.stringify(body)) this.tabStorage.removeItem(key);
   };
   try {
    const result = this.parse(profileResultSchema, await this.request(`/sessions/${id}/profile`, 'POST', body, id));

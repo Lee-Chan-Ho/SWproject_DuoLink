@@ -1,20 +1,24 @@
 import type { SpeechCallbacks, SpeechContext, SpeechDriver, VoiceOption } from './browserSpeech';
-import type { ServerVoiceProfile, VoiceClient } from './serverVoice';
+import type { ServerVoiceProfile } from './serverVoice';
+
+export interface SynthesisClient<Profile> {
+  synthesize(profile: Profile, text: string, context: SpeechContext, signal: AbortSignal): Promise<Blob>;
+}
 
 /** Both browser speech and cloned audio occupy the controller's ONE active item. */
-export class CloningSpeechDriver implements SpeechDriver {
+export class CloningSpeechDriver<Profile = ServerVoiceProfile> implements SpeechDriver {
   prepareTimeoutMs(context: SpeechContext) { return this.enabled && this.profile && context.speaker === 'PLAYER' ? 90_000 : 10_000; }
-  private profile: ServerVoiceProfile | null = null;
+  private profile: Profile | null = null;
   private enabled = false;
   private generation = 0;
   private pending: AbortController | null = null;
   private audio: HTMLAudioElement | null = null;
   private url: string | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  constructor(private readonly fallback: SpeechDriver, private readonly client: VoiceClient,
+  constructor(private readonly fallback: SpeechDriver, private readonly client: SynthesisClient<Profile>,
     private readonly createAudio = () => new Audio()) {}
   get supported() { return true; }
-  configure(profile: ServerVoiceProfile | null, enabled: boolean) { this.profile = profile; this.enabled = enabled; }
+  configure(profile: Profile | null, enabled: boolean) { this.profile = profile; this.enabled = enabled; }
   voices() {
     const voices = this.fallback.voices();
     return this.enabled && this.profile ? [...voices, { id: 'duolink-clone', name: '내 등록 음성', lang: 'ko-KR', local: true }] : voices;

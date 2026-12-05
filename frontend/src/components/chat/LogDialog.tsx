@@ -1,9 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { GameStore, mergeMessages } from '../../state/gameStore';
 import { messagePageSchema } from '../../types/game';
 import type { GameMessage } from '../../types/game';
 
-export function LogDialog({ store, sessionId, onClose }: { store: GameStore; sessionId: string; onClose: () => void }) {
+export function LogDialog({ store, sessionId, onClose, characterName = '캐릭터', opening }: {
+  store: Pick<GameStore, 'listMessages'>;
+  sessionId: string;
+  onClose: () => void;
+  characterName?: string;
+  opening?: { content: string; action: ReactNode };
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -68,15 +74,20 @@ export function LogDialog({ store, sessionId, onClose }: { store: GameStore; ses
       <header className="log-header"><div><span className="eyebrow">CONVERSATION LOG</span><h2 id="log-title">우리의 대화 기록</h2></div>
         <button ref={closeButton} className="log-close" onClick={onClose} aria-label="대화 기록 닫기">닫기 <span aria-hidden="true">×</span></button></header>
       <p className="log-description">확정된 대화를 시간순으로 표시합니다. 기록을 읽어도 이야기는 바뀌지 않습니다.</p>
-      <div className="log-scroll" ref={scroll} aria-busy={loading}>
+      <div className="log-scroll" ref={scroll} aria-busy={loading} tabIndex={0} aria-label="대화 기록 목록">
         {cursor !== null && <button className="secondary-button log-more" disabled={loading} onClick={() => void load(cursor)}>이전 대화 더 보기</button>}
         {!loading && !error && cursor === null && messages.length > 0 && <p className="log-boundary">대화 기록의 시작입니다.</p>}
         {loading && <p role="status" className="log-boundary">대화 기록을 불러오고 있어요…</p>}
         {error && <div className="notice" role="alert">{error}<button className="secondary-button" disabled={loading} onClick={() => void load(lastCursor.current)}>다시 불러오기</button></div>}
         {!loading && !error && messages.length === 0 && <p className="log-boundary">아직 저장된 대화 기록이 없어요.</p>}
-        <ol className="log-messages">{messages.map(message => <li key={message.message_id} className={'log-message log-' + message.speaker.toLowerCase()}>
-          <span className="speaker">{message.speaker === 'PLAYER' ? '나' : '캐릭터'}</span><p>{message.content}</p>
-        </li>)}</ol>
+        <ol className="log-messages">
+          {opening && <li className="log-message log-character">
+            <span className="speaker">{characterName}</span><div><p>{opening.content}</p>{opening.action}</div>
+          </li>}
+          {messages.map(message => <li key={message.message_id} className={'log-message log-' + message.speaker.toLowerCase()}>
+            <span className="speaker">{message.speaker === 'PLAYER' ? '나' : characterName}</span><p>{message.content}</p>
+          </li>)}
+        </ol>
       </div>
       <footer className="log-footer">불러온 대화 {messages.length.toLocaleString()}개 · Esc로 닫기</footer>
     </div>

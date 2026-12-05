@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { GameBootstrap } from './components/RecoveryScreen';
 import { GamePage } from './pages/GamePage';
+import { FinalGamePage } from './pages/FinalGamePage';
+import { FinalBackendApi } from './services/game/finalBackend';
 import { LoginPage } from './pages/LoginPage';
 import { ReviewPage } from './pages/ReviewPage';
 import { createGameApi } from './services/game/client';
@@ -20,6 +22,14 @@ function PreviewGame({ account }: { account: MockAccount }) {
     const api = createGameApi(import.meta.env.VITE_GAME_API_MODE === 'ollama' ? 'ollama' : 'mock', storage);
     return <GamePage store={new GameStore(api)} mode={api.mode} voiceStorage={storage} voiceProfileKey={'preview:' + account.id} />;
   }} />;
+}
+
+const unifiedPreview = import.meta.env.DEV && import.meta.env.VITE_GAME_API_MODE === 'unified-preview';
+
+function FinalStoryPreview({ account }: { account: MockAccount }) {
+  const [storage] = useState(() => accountStorage(account, sessionStorage));
+  const [api] = useState(() => new FinalBackendApi(undefined, storage));
+  return <FinalGamePage api={api} storage={storage} />;
 }
 
 export function PreviewApp() {
@@ -57,9 +67,10 @@ export function PreviewApp() {
   }} />;
   const allowed = canVisit(account, path);
   return <div className="preview-app"><PortalNavigation account={account} path={path} mode="mock" onNavigate={navigate} onLogout={signOut} />
+    {unifiedPreview && <p className="portal-alert">최종 스토리 미리보기 · 테스트 계정과 이 탭의 게임 저장을 사용합니다.</p>}
     {error && <p className="portal-alert" role="alert">{error}</p>}
     {!allowed ? <main className="portal-denied"><p className="portal-kicker">ACCESS LIMITED</p><h1>이 화면에 접근할 수 없습니다.</h1><p>현재 계정에 허용된 화면으로 이동해 주세요.</p><button className="portal-primary" onClick={() => navigate(landing(account), true)}>내 화면으로 돌아가기</button></main>
-      : path === '/game' ? <PreviewGame key={account.id} account={account} />
+      : path === '/game' ? unifiedPreview ? <FinalStoryPreview key={account.id} account={account} /> : <PreviewGame key={account.id} account={account} />
         : path === '/review' ? <ReviewPage key={account.id} api={reviewApi} preview onBack={() => navigate(reviewReturn.current && canVisit(account, reviewReturn.current) ? reviewReturn.current : '/game', true)} />
           : path === '/assets' ? <AssetsPage key={account.id} api={reviewApi} />
             : path === '/account' ? <AccountPage key={account.id} account={account} api={reviewApi} onAssets={() => navigate('/assets')} onLogout={signOut} />

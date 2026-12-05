@@ -163,3 +163,15 @@ Image Manager와 자산 승인 기능, ComfyUI 계약, Firebase 로그인 화면
 - [프로젝트 개요](docs/PROJECT_OVERVIEW.md) · [현재 상태](docs/PROJECT_STATUS.md) · [개발 계획](docs/DEVELOPMENT_PLAN.md) · [개발 이력](docs/DEVELOPMENT_HISTORY.md)
 - [개발 작업 규칙](AGENTS.md) · [Backend 실행과 검증](backend/README.md) · [로컬 게임 연결](docs/FRONTEND_BACKEND_LOCAL.md) · [통합 인계](docs/INTEGRATION_HANDOFF.md)
 - [게임 API](docs/API_CONTRACT.md) · [장면 계약](contracts/scene.md) · [미디어 API](contracts/media-api.md) · [음성 API](contracts/voice-api.md) · [음성 엔진](voice-engine/README.md)
+
+## 통합 웹 화면 미리보기
+
+`feature/frontend-unified-preview`는 A 파트 로그인 화면에서 최종 스토리로 이어지는 경험을 검토하는 로컬 후보입니다. 브라우저에서는 같은 `127.0.0.1` 주소의 `/login`과 `/game`을 사용합니다. 로그인 화면에서 테스트 계정을 선택하세요. 실제 Firebase 계정과 게임 저장의 소유권 연결은 팀 통합 후속 작업입니다.
+
+서버는 제품 소스 외부의 새 런타임 경로를 지정해 `python tools/serve_final_story.py --runtime <별도-경로> --port 8013`으로 실행합니다. `--mock-story`는 GPU 없이 화면을 확인할 때 사용합니다. 로컬 실제 모델은 `--ollama-model`로 선택할 수 있고 자산과 음성 설정은 `tools/serve_final_story.py --help`에서 확인할 수 있습니다. 프런트엔드 폴더에서 아래 환경으로 Vite를 시작하면 로그인과 게임 API를 한 주소로 사용할 수 있습니다.
+
+```powershell
+$env:VITE_GAME_API_MODE = 'unified-preview'
+$env:DUOLINK_API_TARGET = 'http://127.0.0.1:8013'
+npm run dev -- --host 127.0.0.1 --port 5185
+```
