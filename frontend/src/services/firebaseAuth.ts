@@ -1,5 +1,5 @@
 import { getApps, initializeApp } from 'firebase/app';
-import { browserSessionPersistence, getAuth, setPersistence, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
+import { browserSessionPersistence, createUserWithEmailAndPassword, getAuth, inMemoryPersistence, sendEmailVerification, setPersistence, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth';
 import { z } from 'zod';
 import { ReviewError, type Decision, type Regeneration, type ReviewClient, type ReviewAsset } from './review';
 import { requestWithDeadline } from './firebaseTransport';
@@ -30,6 +30,60 @@ export async function firebaseLogin(email: string, password: string) {
   catch (error) { throw new Error(firebaseMessage((error as { code?: string }).code ?? 'CONNECTION_UNKNOWN')); }
 }
 export async function firebaseLogout() { await signOut(firebaseAuth()); }
+
+const consentNotice = z.object({purpose: z.string(), items: z.string(), retention: z.string(), refusal: z.string()});
+const signupPolicySchema = z.discriminatedUnion('enabled', [z.object({ enabled: z.literal(false) }), z.object({
+  enabled: z.literal(true), version: z.string().min(1), notice: consentNotice, updates: consentNotice,
+})]);
+export type SignupPolicy = Extract<z.infer<typeof signupPolicySchema>, {enabled: true}>;
+
+export async function loadSignupPolicy(signal: AbortSignal) {
+  const response = await fetch('/api/auth/signup/policy', {
+    credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+  });
+  if (!response.ok) throw new Error('현재 회원가입 안내를 불러오지 못했습니다. 새로고침해 주세요.');
+  return signupPolicySchema.parse(await response.json());
+}
+
+export async function firebaseSignup(email: string, password: string, version: string, updatesAccepted: boolean) {
+  // Use an in-memory Firebase app so an unfinished registration cannot replace a portal login session.
+  const app = getApps().find(item => item.name === 'duolink-signup') ?? initializeApp(firebaseConfig, 'duolink-signup');
+  const auth = getAuth(app);
+  try {
+    await setPersistence(auth, inMemoryPersistence);
+    const credentials = await createUserWithEmailAndPassword(auth, email, password).catch(error => {
+      if (error.code !== 'auth/email-already-in-use') throw error;
+      // A previous attempt may have created Auth before the permission transaction succeeded.
+      return signInWithEmailAndPassword(auth, email, password);
+    });
+    const response = await firebaseRequest('/api/auth/signup', 'POST', {policy_version: version, accepted: true, updates_accepted: updatesAccepted}, {user: credentials.user});
+    return z.object({status: z.enum(['registered', 'already_registered'])}).parse(await response.json()).status;
+  } catch (error) {
+    const code = (error as {code?: string}).code;
+    if (code === 'SIGNUP_POLICY_CHANGED') throw new Error('회원가입 안내가 변경됐습니다. 새로고침한 뒤 다시 확인해 주세요.');
+    if (code === 'SIGNUP_DISABLED') throw new Error('현재 회원가입 접수가 열려 있지 않습니다.');
+    if (code === 'auth/weak-password') throw new Error('비밀번호가 Firebase의 보안 기준을 충족하지 않습니다. 다른 비밀번호를 사용해 주세요.');
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') throw new Error('이 이메일로 가입할 수 없습니다. 기존 계정이라면 로그인에서 확인해 주세요.');
+    if (code?.startsWith('auth/')) throw new Error(firebaseMessage(code));
+    throw new Error('계정 등록을 마치지 못했습니다. 같은 이메일과 비밀번호로 다시 시도해 주세요.');
+  } finally {
+    await signOut(auth).catch(() => { /* In-memory state disappears when the page closes. */ });
+  }
+}
+
+export async function updatesPreference(method: 'GET' | 'DELETE' = 'GET', signal?: AbortSignal) {
+  const response = await firebaseRequest('/api/auth/updates', method, undefined, {signal});
+  return z.object({subscribed: z.boolean()}).parse(await response.json()).subscribed;
+}
+
+export async function requestUpdatesEmailVerification() {
+  const user = firebaseAuth().currentUser;
+  if (!user) throw new Error('로그인한 뒤 다시 시도해 주세요.');
+  await user.reload();
+  if (user.emailVerified) return '이메일 확인이 완료된 계정입니다.';
+  await sendEmailVerification(user);
+  return '가입한 이메일로 확인 링크를 보냈습니다.';
+}
 
 export async function firebaseRequest(path: string, method = 'GET', body?: unknown, options: { signal?: AbortSignal; user?: User } = {}) {
   const user = options.user ?? firebaseAuth().currentUser;

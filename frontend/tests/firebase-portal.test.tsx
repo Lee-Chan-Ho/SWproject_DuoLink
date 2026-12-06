@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import type { User } from 'firebase/auth';
 import { FirebasePortal } from '../src/FirebasePortal';
-import { firebaseLogout, loadFirebaseSession } from '../src/services/firebaseAuth';
+import { firebaseLogout, loadFirebaseSession, updatesPreference } from '../src/services/firebaseAuth';
 import { useGameVoice } from '../src/services/voice/useGameVoice';
 import { accountStorage } from '../src/services/mockAuth';
 import { VoicePreferencesStore } from '../src/state/voicePreferences';
@@ -15,7 +15,7 @@ vi.mock('firebase/auth', () => ({ onIdTokenChanged: (_auth: unknown, observer: (
 vi.mock('../src/services/firebaseAuth', () => ({
   firebaseAuth: () => ({ currentUser: identity.user }), firebaseLogin: vi.fn(), firebaseLogout: vi.fn(), firebaseMessage: () => '연결 실패',
   loadFirebaseSession: vi.fn(async (user: User) => ({ uid: user.uid, role: 'USER', expires_at: Date.now() / 1000 + 3600 })),
-  firebaseRequest: vi.fn(), firebaseImage: vi.fn(), FirebaseReviewApi: class { async connect() {} async list() { return []; } },
+  firebaseRequest: vi.fn(), firebaseImage: vi.fn(), updatesPreference: vi.fn(async () => false), FirebaseReviewApi: class { async connect() {} async list() { return []; } },
 }));
 const user = (uid: string) => ({ uid, email: uid + '@example.invalid' }) as User;
 beforeEach(() => { localStorage.clear(); identity.user = user('first'); history.replaceState(null, '', '/game'); vi.mocked(loadFirebaseSession).mockClear(); vi.mocked(firebaseLogout).mockClear(); });
@@ -39,6 +39,16 @@ it('returns from review to the previous account page while keeping the Firebase 
   fireEvent.click(await screen.findByRole('button', { name: '뒤로가기' }));
   expect(await screen.findByRole('heading', { name: '내 계정', level: 1 })).toBeTruthy();
   expect(window.location.pathname).toBe('/account'); expect(firebaseLogout).not.toHaveBeenCalled();
+});
+
+it('allows the signed-in subscriber to turn off update emails from their account', async () => {
+  vi.mocked(updatesPreference).mockResolvedValueOnce(true);
+  history.replaceState(null, '', '/account');
+  render(<FirebasePortal />);
+  fireEvent.click(await screen.findByRole('button', {name: '수신 해지'}));
+  expect((await screen.findByText('업데이트 소식 받기를 해지했습니다.')).textContent).toContain('해지했습니다');
+  expect(updatesPreference).toHaveBeenLastCalledWith('DELETE');
+  expect(screen.queryByRole('button', {name: '수신 해지'})).toBeNull();
 });
 
 it('returns direct review visits to the user screen without signing out', async () => {

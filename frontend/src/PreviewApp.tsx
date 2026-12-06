@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { GameBootstrap } from './components/RecoveryScreen';
 import { GamePage } from './pages/GamePage';
 import { LoginPage } from './pages/LoginPage';
+import { SignupPage } from './pages/SignupPage';
 import { ReviewPage } from './pages/ReviewPage';
 import { createGameApi } from './services/game/client';
 import { accountStorage, canVisit, landing, logoutMock, readMockAccount, type MockAccount } from './services/mockAuth';
@@ -29,7 +30,7 @@ export function PreviewApp() {
   const reviewReturn = useRef<string | null>(null);
   function navigate(next: string, replace = false) {
     if (next === '/review' && path !== '/review') reviewReturn.current = ['/game', '/assets', '/account', '/admin', '/admin/audit'].includes(path) ? path : null;
-    if (!readMockAccount() && !next.startsWith('/login')) { setAccount(null); setError('목 로그인 시간이 만료됐습니다. 다시 로그인해 주세요.'); window.history.replaceState(null, '', '/login'); setPath('/login'); return; }
+    if (!readMockAccount() && next !== '/signup' && !next.startsWith('/login')) { setAccount(null); setError('목 로그인 시간이 만료됐습니다. 다시 로그인해 주세요.'); window.history.replaceState(null, '', '/login'); setPath('/login'); return; }
     if (replace) window.history.replaceState(null, '', next); else window.history.pushState(null, '', next);
     setPath(new URL(next, window.location.origin).pathname); setError(''); window.scrollTo(0, 0);
   }
@@ -38,8 +39,8 @@ export function PreviewApp() {
     window.addEventListener('popstate', pop); return () => window.removeEventListener('popstate', pop);
   }, []);
   useEffect(() => {
-    if (!account && path !== '/login') navigate('/login' + (['/game', '/review', '/admin', '/admin/audit', '/assets', '/account'].includes(path) ? '?next=' + encodeURIComponent(path) : ''), true);
-    else if (account && (path === '/' || path === '/login')) navigate(landing(account), true);
+    if (!account && !['/login', '/signup'].includes(path)) navigate('/login' + (['/game', '/review', '/admin', '/admin/audit', '/assets', '/account'].includes(path) ? '?next=' + encodeURIComponent(path) : ''), true);
+    else if (account && ['/', '/login', '/signup'].includes(path)) navigate(landing(account), true);
   }, [account, path]);
   function signOut() {
     try { logoutMock(); setAccount(null); navigate('/login', true); } catch { setError('로그아웃하지 못했습니다. 브라우저 저장소 접근을 확인해 주세요.'); }
@@ -51,7 +52,8 @@ export function PreviewApp() {
     window.addEventListener('focus', check);
     return () => { window.clearInterval(timer); window.removeEventListener('focus', check); };
   }, [account]);
-  if (!account) return <LoginPage notice={error} onLogin={value => {
+  if (!account && path === '/signup') return <SignupPage />;
+  if (!account) return <LoginPage notice={error} onDismissNotice={() => setError('')} onLogin={value => {
     const next = new URLSearchParams(window.location.search).get('next');
     setAccount(value); navigate(next && canVisit(value, next) ? next : landing(value), true);
   }} />;

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$KeyPath,[string]$Project='duolink-jun',[int]$WebPort=5181,[int]$ApiPort=8010,[string]$RuntimeDirectory,[string]$PythonPath,[switch]$VoiceApi)
+param([string]$KeyPath,[string]$Project='duolink-jun',[int]$WebPort=5181,[int]$ApiPort=8010,[string]$RuntimeDirectory,[string]$PythonPath,[switch]$VoiceApi,[ValidateSet('signup-ko-v2')][string]$SignupPolicyVersion)
 $ErrorActionPreference='Stop'
 $taskRoot=Split-Path -Parent $PSScriptRoot
 $taskFolder=if ($RuntimeDirectory) { [IO.Path]::GetFullPath($RuntimeDirectory) } else { Join-Path $taskRoot '.local/firebase' }
@@ -16,6 +16,7 @@ $env:DUOLINK_GENERATION='1';$env:DUOLINK_DEV_OLLAMA='0';$env:DUOLINK_STORAGE='di
 $env:DUOLINK_RUNTIME_DIRECTORY=$taskFolder
 $env:DUOLINK_VOICE=if ($VoiceApi) { '1' } else { '0' }
 $env:DUOLINK_VOICE_ENGINE_CONFIGURED='0';$env:DUOLINK_VOICE_DIRECTORY=(Join-Path $taskFolder 'voice')
+if ($SignupPolicyVersion) { $env:DUOLINK_FIREBASE_SIGNUP_POLICY=$SignupPolicyVersion } else { Remove-Item Env:DUOLINK_FIREBASE_SIGNUP_POLICY -ErrorAction SilentlyContinue }
 $taskPython=if ($PythonPath) { [IO.Path]::GetFullPath($PythonPath) } else { Join-Path $taskRoot 'backend/.venv/Scripts/python.exe' }
 if (-not (Test-Path -LiteralPath $taskPython)) { throw 'Supply an existing backend interpreter with -PythonPath. No environment is installed automatically.' }
 $taskApi=Start-Process -FilePath $taskPython -ArgumentList @(('"'+(Join-Path $taskRoot 'tools/serve_firebase.py')+'"'),'--port',"$ApiPort") -WorkingDirectory $taskRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $taskFolder 'api.stdout.log') -RedirectStandardError (Join-Path $taskFolder 'api.stderr.log')
