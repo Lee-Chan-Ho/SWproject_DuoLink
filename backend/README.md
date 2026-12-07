@@ -1,92 +1,118 @@
-# DUOLINK A 미디어 서버·worker
+# DuoLink 통합 API 서버
 
-## Firebase 인증 모드
+단일 루트 FastAPI 앱이 Game/Media 라우터를 포함합니다. ASGI mount나 두 API 서버를 사용하지 않습니다. 기존 역할별 팩토리는 `app.game_bootstrap`, `app.media_bootstrap`에 유지하며 `app.auth_bootstrap`은 verifier 설정을 연결합니다. 미디어 및 공통 lifespan은 AsyncExitStack으로 부분 실패와 역순 종료를 관리합니다.
 
-사용자 제공 프로젝트 duolink-jun의 공개 웹 설정과 서버 key 경로를 분리했다. SDK는 firebase-admin 7.8.0이며 실제 token 서명/만료/철회·비활성 사용자와 현재 accountBindings/ownerScopes를 확인한다. 서버 key는 GOOGLE_APPLICATION_CREDENTIALS 경로로만 읽고 frontend에 전달하지 않는다. Firebase 기능은 DUOLINK_FIREBASE_AUTH=1과 프로젝트 ID가 있을 때만 활성화한다.
+## Python 의존성
 
-worktree 루트에서 `./tools/start_firebase_app.ps1 -KeyPath '<서버 키 파일 경로>'`로 웹 5181/API 8010을 실행한다. 이후에는 .local/firebase/connection.json의 경로를 재사용할 수 있다. 이는 로컬 경로만 저장한 파일이며 key 내용은 복사하지 않는다. 실제 API PID는 .local/firebase/api-process.json, 웹 PID는 processes.json을 참고해 그 프로세스만 종료한다.
+Python **3.13.2**를 사용합니다. 권위 있는 설치 기준은 기존 A의 `pyproject.toml`과 **재생성하지 않은 uv.lock**입니다. pip로 B 구버전 requirements를 추가 설치하지 않습니다. `requirements.game-legacy.txt`는 기존 B 3.12 pins를 그대로 보존한 참고 파일이며 통합 설치 대상이 아닙니다.
 
-Firestore 생성과 Authentication 계정 등록이 필요하다. 계정 역할 연결은 `tools/firebase_account.py --key '<경로>' --email '<등록 이메일>' --role USER`의 기본 dry run 결과를 보고 --apply로 적용한다. 관리자/검토자는 ADMIN/REVIEWER를 명시한다. 계정 생성/비밀번호 처리는 이 도구가 하지 않는다. 공개 목 계정을 실제 계정으로 만들지 않는다. 준비 확인은 tools/check_firebase.py로 읽기만 수행한다. [실제 확인 범위](../experiments/firebase-connection-2026-11-28.md)를 따른다.
-
-Python 3.13.2, 고정 의존성 `uv.lock`, 이미지 검증 Pillow 13.0.0. 현재 UI를 변경하지 않고 서버 내부 생성/검토 경계를 구현했다. 실제 B credential/outbox·브라우저 reviewer·cloud는 연결 전이다.
-
-## 자산 저장·조회·복구
-
-로컬 담당자 검토 화면은 별도 loopback 콘솔이다. frontend를 빌드한 다음 worktree 루트에서 `./tools/start_review_console.ps1 -Open`으로 연다. 기존 DB/asset 경로는 `-Database`/`-Assets`로 선택한다. 서버의 내부/reviewer bearer를 브라우저에 넣지 않는다. 실행기가 만든 단일 사용 grant→HttpOnly cookie와 CSRF를 사용하며 실제 B reviewer 인증과 별개다. GPU worker를 실행하지 않고 재생성 요청은 AWAITING_CONTEXT_COMMIT으로만 기록한다. 구현·검증·종료 방법은 [검토 콘솔 기록](../experiments/review-console-2026-11-26.md)을 따른다.
-
-S3 기능은 기본 비활성이다. `.env.example`의 DUOLINK_STORAGE=s3, bucket/region과 서버 SDK credential을 명시해야 한다. private access block 네 항목과 bucket versioning이 필수다. bucket을 자동 생성하거나 공개 URL을 발급하지 않는다. boto3 1.44.12를 고정했다.
-
-backend 폴더에서 API와 동일한 DB/asset 경로로 실행한다. API 실행만으로 업로드 worker가 켜지지는 않는다.
+저장소 루트에서 새 전용 환경을 준비하고 실행합니다.
 
 ```powershell
-.venv/Scripts/python.exe -m app.workers.upload --database ../.local/app-dev/media.sqlite --assets ../.local/app-dev/assets --once
-# --once를 생략하면 지속 처리. GPU를 사용하지 않는다.
+uv sync --frozen --python 3.13.2 --project backend
+$env:DUOLINK_PYTHON=(Resolve-Path 'backend/.venv/Scripts/python.exe').Path
+& $env:DUOLINK_PYTHON tools/serve_api.py --port 8000
+# backend cwd에서의 같은 제품 진입점
+cd backend
+& ./.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-내부 조회 경로는 GET `/api/internal/media/assets`, `/{asset_id}`, `/{asset_id}/content`이며 owner_scope/owner_epoch와 내부 bearer가 필요하다. 실제 B는 인증된 session에서 scope를 도출해야 한다.
+기존 검증 환경을 재사용할 때는 해당 Python 경로를 명시합니다. 환경을 이동·복사하거나 원본 B 환경을 업그레이드하지 않습니다. lock resolution 수와 설치 distribution 수는 platform/virtual project 항목 때문에 다를 수 있습니다.
 
-`RecoveryService.backup(path)`는 SQLite 일관 백업과 SHA-256을 반환한다. `restore_backup_to_staging(backup, destination, expected_sha)`는 별도 파일에서 자산을 차단하고 작업을 취소한 상태로 복원한다. 기존 DB를 덮어쓰지 않는다. 검증되지 않은 manifest는 `quarantine_manifest`로만 저장한다. 누락 이미지 캐시는 현재 권한/버전과 remote head를 재검증하고 복구한다.
+## 환경과 DB
 
-실제 클라우드 왕복은 미실행이다. 구현 범위와 후속 항목은 [저장·복구 기록](../experiments/cloud-roundtrip.md)을 참고한다.
+앱은 `.env`를 자동 로드하지 않습니다. `backend/.env.example`을 참고해 process environment에 설정합니다. 실제 키나 토큰을 예제 또는 Git에 저장하지 않습니다.
 
-T042 유지보수는 `tools/recover_assets.py --database <현재 DB> --assets <asset root>`의 scan → quarantine → reconcile-files 순서로 수행한다. scan은 후보만 기록하고 기본 유예는 24시간이다. 등록/활성 생성 파일과 링크 경로는 이동하지 않는다. backup/stage/activate·manifest-import/manifest-rebuild·events 명령도 제공한다. activate는 현재 권한 원본의 기존 asset에 검증된 캐시만 재연결하고, 권한이 확인되지 않으면 격리를 유지한다. 파일/권한을 백업 상태로 일괄 덮어쓰지 않는다. [단계별 명령·검증](../experiments/recovery-maintenance-2026-11-26.md)을 따른다.
+| 설정 | 의미와 기본값 |
+|---|---|
+| DUOLINK_DB_PATH | Game DB. 기본 backend/data/duolink.sqlite3 |
+| DUOLINK_DATABASE_PATH | Media DB. 기본 backend/storage/media.sqlite |
+| DUOLINK_SCENARIO_PATH | 기존 versioned 시나리오. 기본 game_data/scenarios |
+| DUOLINK_STORY_MODE | mock / ollama / director. 기본 mock |
+| DUOLINK_OLLAMA_MODEL | 게임 모델. 기본 qwen3.5:9b |
+| DUOLINK_OLLAMA_CONTEXT / TIMEOUT | 기존 게임 context / timeout |
+| DUOLINK_DEV_OLLAMA | 기존 A 개발 bridge opt-in. 기본 0 |
+| DUOLINK_MEDIA_OLLAMA_MODEL | bridge용 별도 모델. 기본 gemma4:26b |
+| DUOLINK_GENERATION | generation 서비스 초기화 opt-in. 기본 0 |
+| DUOLINK_ASSET_DIRECTORY | 기본 Media DB 옆 assets |
+| DUOLINK_SQLITE_JOURNAL | 기본 DELETE. 기존 WAL 수정 버전 가드 유지 |
+| DUOLINK_INTERNAL_TOKEN | 내부 서비스 전용 자격. 없으면 내부 API 차단 |
+| DUOLINK_REVIEW_TOKEN / REVIEWER_ID | 별도 내부 검수 자격/식별자 |
+| DUOLINK_FIREBASE_AUTH / PROJECT_ID | 기존 Firebase verifier opt-in. 기본 비활성화 |
+| GOOGLE_APPLICATION_CREDENTIALS | Git 외부의 기존 서버 서비스 계정 경로 |
+| DUOLINK_STORAGE | s3일 때만 storage 설정. generation=1도 필요 |
+| DUOLINK_S3_BUCKET / REGION / ENDPOINT / PREFIX | 기존 private/versioned S3 transport 설정 |
+| DUOLINK_CORS_ORIGINS | 기존 게임 CORS origin. 미디어로 전역 확대하지 않음 |
 
-## API 실행 설정
+동일 경로·hardlink 등 같은 파일을 두 DB로 사용하면 구성을 거부합니다. 기존 실제 DB를 자동 이전하거나 가져오지 않습니다. 명시한 상대 경로는 process cwd 기준이므로 일관된 cwd 또는 절대 경로를 사용합니다.
 
-backend 디렉터리에서 실행한다. `.env.example`은 참고이며 자동으로 읽지 않는다.
+Firebase 설정 시 기존 FirebaseGateway가 verifier를 만들고 정상/실패 종료 때 정리합니다. 미설정 시 브라우저 인증은 차단됩니다. 제품 기본값에 fake verifier나 자동 관리자 권한은 없습니다. Game Bearer, Firebase ID token, 내부 미디어 및 reviewer 토큰은 별개이며 Firebase UID와 게임 세션 소유권을 자동 연결하지 않습니다.
+
+## API와 도구
+
+기본 31개 operation과 단일 `/docs`·`/openapi.json`을 유지합니다. Game 오류는 detail.code, Media 오류는 기존 최상위 code 형식입니다. session 응답은 no-store, Media browser 응답은 private/no-store와 Vary 정책을 유지합니다. 개발 bridge를 켜면 기존 개발 전용 경로가 추가되며 기본 31개와 구분합니다.
+
+- `tools/serve_api.py`: 기본 제품 API 실행기.
+- `tools/serve_firebase.py`: 같은 제품 API 실행기의 호환 별칭. 자격을 자동 만들지 않음.
+- `tools/serve_review.py`: 같은 제품 API의 review endpoints. 기본 인증 차단 유지.
+- `tools/serve_review.py --standalone`: 기존 one-use 로컬 operator console을 보존한 명시적 개발 모드. 제품과 구분하고 별도 DB/자산을 지정.
+- `tools/start_firebase_app.ps1`: 기존 Firebase 개발 UI와 통합 API. `-PythonExe`, `-NodeExe` 지원. 실제 계정 설정 필요.
+- `tools/start_review_console.ps1`: 기본 제품 review API. 예전 콘솔은 `-Standalone`으로만 실행. `-Open`은 이 모드 전용.
+- `tools/start_mock_web.ps1`: 기존 mock UI. Node 버전 확인 및 `-NodeExe`/DUOLINK_NODE 지원.
+- 기존 ComfyUI 실행기는 독립 설치를 참조하며 변경하지 않았습니다. 자동 실행하지 않습니다.
+
+기존 frontend UI·HTTP adapter는 보존했습니다. A의 `contracts/game-api.md` 등 제안 계약과 B의 실제 `docs/API_CONTRACT.md`에는 차이가 있습니다. 후속 adapter 작업 전에는 실제 게임 API 연결 완료로 가정하지 않습니다.
+
+## Worker
+
+API startup은 GPU/upload worker를 실행하지 않습니다. 승인된 환경에서 기존 generation CLI를 별도 실행하는 형태:
 
 ```powershell
-uv sync --frozen --cache-dir ../.local/uv-cache
-$env:DUOLINK_DATABASE_PATH='../.local/app-dev/media.sqlite'
-$env:DUOLINK_ASSET_DIRECTORY='../.local/app-dev/assets'
-$env:DUOLINK_GENERATION='1'
-# 실제 서버 프로세스 환경에 서로 다른 DUOLINK_INTERNAL_TOKEN / DUOLINK_REVIEW_TOKEN을 설정한다.
-# 이 키를 VITE_ 설정이나 브라우저에 전달하지 않는다.
-.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+# backend cwd; 기존 모델 경로와 권한을 확인한 후 사용
+python -m app.workers.generation --database '<media DB>' --assets '<asset directory>' --models '<existing model directory>' --base-url http://127.0.0.1:8188
 ```
 
-생성 플래그 또는 내부 credential이 없으면 생성 내부 호출을 거부한다. 검토는 별도 capability가 있어야 하며 Origin이 붙은 요청을 받지 않는다. 기본 익명 플레이어에게 검토 권한을 주지 않는다. API를 켜는 것만으로 GPU worker가 자동 시작되지는 않는다.
+WorkflowRegistry/ModelVerifier, GPU lease, 취소·epoch fence를 유지합니다. Ollama/ComfyUI와 모델을 API 환경에 섞어 재설치하지 않습니다.
 
-## Worker 실행
+## 테스트
+
+저장소 루트에서 `python tools/run_backend_checks.py`를 사용하면 fixture scope를 분리한 네 pytest 호출과 시나리오 로더를 실행합니다. backend cwd 직접 명령:
 
 ```powershell
-.venv/Scripts/python.exe -m app.workers.generation --database ../.local/app-dev/media.sqlite --assets ../.local/app-dev/assets --models $env:DUOLINK_MODEL_DIRECTORY
+python -m app.services.scenario_loader
+python -m pytest -q -p no:cacheprovider tests_game
+python -m pytest -q -p no:cacheprovider tests_media
+python -m pytest -q -p no:cacheprovider tests_integration
+python -m pytest -q -p no:cacheprovider tests_product
 ```
 
-동일 호스트의 API와 DB/asset 경로를 맞춘다. ComfyUI는 loopback에 준비한다. 외부 Comfy 큐가 비었고 외부 앱 점유를 제외한 GPU 가용량 5GiB 이상, 로컬 free 512MiB 이상일 때만 새 요청을 제출한다. Comfy 자체의 모델 상주 할당량은 가용 예산에 포함하고 allocator cache는 중복 계산하지 않는다. 사용자 게임 종료 후 실제 GPU 시험을 완료했다.
-
-Ctrl+C는 worker 프로세스만 멈추며 원격 Comfy 실행을 전역 interrupt하지 않는다. 재시작은 같은 DB에서 attempt/lease를 조정한다. 응답 유실 뒤 큐/이력에 흔적이 없으면 무조건 재제출하지 않고 SUBMISSION_UNKNOWN을 유지한다. 검토 전 이미지는 PRIVATE/REVIEW_PENDING이며 frontend static/public 경로로 복사하지 않는다.
-
-## 검토와 실제 검증
-
-worktree 루트에서:
+pytest 기본 testpaths에도 네 디렉터리가 포함됩니다. 기존 549개와 제품 설정 시험을 별도 집계합니다. tests_support의 fake는 검증 도구에서만 사용하며 제품 app은 import하지 않습니다.
 
 ```powershell
-backend/.venv/Scripts/python.exe tools/review_assets.py list
-backend/.venv/Scripts/python.exe tools/review_assets.py download --asset-id asset_example --output .local/review/asset_example.png
-backend/.venv/Scripts/python.exe tools/review_assets.py decide --body-file .local/review/decision.json
-# 실제 GPU 사용이 가능한 때만:
-./tools/start_comfy_generation.ps1
-backend/.venv/Scripts/python.exe tools/validate_generation.py --models $env:DUOLINK_MODEL_DIRECTORY
+# 저장소 루트; 새 label을 사용하며 기존 runtime을 덮어쓰지 않음
+python tools/validation/validate_http.py --label review_run
+python tools/validation/validate_ollama.py --label optional_real_model
 ```
 
-검토 결정 예시는 asset의 실제 version에 맞춰 작성한다. 인물에는 appearance/anatomy/alpha 체크도 필요하다. SHARE 승인만으로 공개되지 않는다.
+HTTP 도구는 기존 94건 의미와 실제 기본 제품 launcher smoke 11건을 확인합니다. 신규 임시 DB·기존 합성 PNG fixture만 사용하고 시작한 서버만 종료합니다. 실제 Firebase/S3·개인 미디어에 접속하지 않습니다. 선택 실모델 도구는 GPU 유휴와 기존 모델 설치 조건 미충족 시 대화를 보내지 않고 미수행으로 기록합니다.
+## Role A voice and image update foundation
 
-```json
-{
-  "review_id": "review_example",
-  "asset_id": "asset_example",
-  "expected_asset_version": 1,
-  "action": "QUALITY",
-  "decision": "APPROVE",
-  "reason": "장면과 구도를 확인함",
-  "checks": {"scene_fit": true, "composition": true, "style": true}
-}
-```
+The root keeps the existing 31 operations and adds eight /api/voice operations. Voice profiles use the separate media DB; game schema/scenarios are unchanged. DUOLINK_VOICE=0 and DUOLINK_VOICE_ENGINE_CONFIGURED=0 are safe defaults; DUOLINK_VOICE_DIRECTORY selects private local storage. The API never imports torch/qwen_tts or starts a GPU worker. Product DEVELOPMENT_CONFIRMED synthesis remains closed pending B ownership/message confirmation, even with the engine flag set. Synthetic validation explicitly opts in via the app factory only.
 
-기본 SQLite journal은 DELETE다. schema v1 저장소는 generation v2로 확장하고 검토 서비스가 v3를 추가한다. 원본 DB와 결과 파일을 보관하며 테스트/실행 DB를 섞지 않는다. 삭제는 현재 논리 fence/접근 차단이며 원격/로컬 물리 정리는 후속 작업이다.
+New operator tools require an existing media DB and reject game DB paths read-only before opening for writes. import_generated_images.py is dry-run by default and does not grant quality/public approval. Actual imports/Firebase credentials/model workers require separate operational authorization. tools/start_firebase_app.ps1 preserves the unified server and frozen Python/Node resolvers, supports RuntimeDirectory and PythonPath as an alias for PythonExe, and keeps the voice engine off. tools/serve_firebase.py accepts an explicit runtime directory or DUOLINK_RUNTIME_DIRECTORY without changing existing configured paths.
 
-검증 기록은 [현재 기록](../experiments/generation-integration.md)을 따른다. Windows 경로/자체 모델 VRAM 판정 수정에 대해 client 시험 17개와 실제 GPU 3개 사례를 확인했다. 변경 범위 검증 후 전체 suite를 반복 실행하지 않았다.
+New synthetic real HTTP/component UI validation: python tools/validation/validate_role_a_updates.py --artifacts-dir <private-output> --label <new-label> --node <portable-node.exe> --browser. The fixture Vite config and e2e-fixtures HTML are validation-only; the product entry does not import the synthetic identity adapter. No real Firebase/model/personal audio is used.
 
 
-DUOLINK_MODEL_DIRECTORY는 각자의 ComfyUI 모델 디렉터리 절대 경로로 지정한다. 모델 파일과 개인 PC 경로는 이 브랜치에 포함하지 않는다.
+## Preserving regression output
+
+`python tools/run_backend_checks.py --output <new-private-run-directory>` requires a
+new output path. Existing result directories, empty directories, files and path
+collisions are rejected before any child suite starts. The default
+`.local/backend-checks` works once; repeat runs must select a new `--output` path.
+Do not delete or reuse prior evidence to make a run succeed.
+
+The successful output layout is unchanged: `scenarios.txt`, suite `.txt`/`.xml`,
+`summary.json`, and independent runtime children. Existing readers of those files
+can keep using the explicitly selected run directory. Direct pytest runs also
+protect missing default Game/Media DBs; no seed DB is required for a clean checkout.

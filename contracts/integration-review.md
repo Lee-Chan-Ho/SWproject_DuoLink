@@ -8,7 +8,7 @@ B 담당자에게 메시지를 보내거나 실제 규격 합의를 완료하지
 
 | 확인 항목 | A 구현/제안 | B 확인이 필요한 내용 |
 |---|---|---|
-| 기본 세션 credential | frontend는 same-origin cookie, 변경 시 X-CSRF-Token. A에 VerifiedPrincipal/SessionVerifier 경계 마련 | 쿠키 이름/수명/폐기·CSRF 발급/초기 bootstrap·Origin allowlist·auth_epoch 갱신 방식 |
+| 기본 세션 credential | frontend는 same-origin cookie, 변경 시 X-CSRF-Token. A에 VerifiedSession/SessionVerifier 경계 마련 | 쿠키 이름/수명/폐기·CSRF 발급/초기 bootstrap·Origin allowlist·auth_epoch 갱신 방식 |
 | HTTP 경로·body | game-api 초안을 HttpGameApi와 runtime schema에 반영 | 실제 sessions/turns/request status/LOG/presentation 경로·status·필드 대조 |
 | 요청 결과 소실 | 같은 request_id 재확인, 자동 POST 재전송 없음, HTTP timeout 초기 30초 | B 멱등 범위/보관 기간·PENDING/FAILED 형식·polling/timeout |
 | 확정 턴 | context key 불변·context별 head·중복/역순 receipt·CAS 병합 구현 | B 턴/snapshot/request 결과/outbox 원자 저장과 dispatcher 복구 |
@@ -22,5 +22,5 @@ B 담당자에게 메시지를 보내거나 실제 규격 합의를 완료하지
 
 T012는 이 대조표를 준비했지만 실제 담당자 대조·합의 전이므로 미완료다.
 T014의 DB/scope/CAS·내부 서비스 인증은 구현했지만 실제 세션 credential verifier 연결은 T012 입력을 기다린다.
-브라우저의 role/owner 주장으로 VerifiedPrincipal을 만들지 않는다. 현재 공개 세션 API는 A 서버에 구현하지 않았다.
+브라우저의 role/owner 주장으로 VerifiedSession을 만들지 않는다. 현재 공개 세션 API는 A 서버에 구현하지 않았다.
 독립 UI mock 검증은 계속할 수 있고 실제 B 통합 완료는 위 항목의 합의/증거 이후 판정한다.

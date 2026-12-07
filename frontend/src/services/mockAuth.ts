@@ -30,10 +30,10 @@ export function canVisit(account: MockAccount | null, path: string) {
 export function landing(account: MockAccount) { return account.role === 'REVIEWER' ? '/review' : '/game'; }
 
 /** Isolate preview accounts' game archives without treating them as authenticated identities. */
-export function accountStorage(account: MockAccount): Storage {
+export function accountStorage(account: MockAccount, storage: Storage = localStorage): Storage {
   const prefix = 'duolink.preview.' + account.id + '.';
-  const keys = () => Object.keys(localStorage).filter(key => key.startsWith(prefix));
+  const keys = () => Array.from({length: storage.length}, (_, index) => storage.key(index)).filter((key): key is string => key?.startsWith(prefix) ?? false);
   return { get length() { return keys().length; }, key(index) { return keys()[index]?.slice(prefix.length) ?? null; },
-    getItem(key) { return localStorage.getItem(prefix + key); }, setItem(key, value) { localStorage.setItem(prefix + key, value); },
-    removeItem(key) { localStorage.removeItem(prefix + key); }, clear() { keys().forEach(key => localStorage.removeItem(key)); } };
+    getItem(key) { return storage.getItem(prefix + key); }, setItem(key, value) { storage.setItem(prefix + key, value); },
+    removeItem(key) { storage.removeItem(prefix + key); }, clear() { keys().forEach(key => storage.removeItem(key)); } };
 }

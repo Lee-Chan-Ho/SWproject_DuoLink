@@ -3,7 +3,14 @@ import react from '@vitejs/plugin-react';
 import process from 'node:process';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'duolink-unified-preview-loopback',
+    configureServer(server) {
+      if (process.env.VITE_GAME_API_MODE === 'unified-preview' && server.config.server.host !== '127.0.0.1') {
+        throw new Error('The unified screen preview must use 127.0.0.1.');
+      }
+    },
+  }],
   server: {
     host: '127.0.0.1',
     strictPort: true,

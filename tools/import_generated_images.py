@@ -12,6 +12,7 @@ Relative image paths resolve against the manifest directory.
 import argparse
 import json
 from pathlib import Path
+from runtime_paths import require_media_database
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -37,6 +38,7 @@ def main():
     manifest=json.loads(args.manifest.read_text(encoding='utf-8-sig'))
     if not isinstance(manifest,dict) or set(manifest)!={'assets'} or not 1<=len(manifest['assets'])<=12:
         parser.error('Manifest must contain 1..12 asset entries')
+    args.database=require_media_database(args.database)
     repository=MediaRepository(args.database)
     assets=AssetStore(repository,args.assets)
     gateway=FirebaseGateway(args.project,repository,key_path=args.key)

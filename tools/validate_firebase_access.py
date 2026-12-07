@@ -17,7 +17,8 @@ sys.path.insert(0, str(ROOT / 'backend'))
 import httpx
 from PIL import Image
 from firebase_admin import auth
-from app.main import Settings, create_app
+from app.media_bootstrap import Settings
+from app.main import create_app
 from app.image_manager.repository import MediaRepository
 from app.image_manager.compose import AssetStore
 from app.media_api.firebase_gateway import FirebaseGateway
@@ -59,7 +60,7 @@ async def validate(args, folder, report):
                     response = await network.get(args.api + suffix, headers={**tokens[role], 'X-Role': 'ADMIN'})
                     check(role + '_live_' + suffix.rsplit('/', 1)[-1], response.status_code == expected)
 
-        app = create_app(Settings(repo.path, generation_enabled=True, asset_directory=folder / 'assets'), session_verifier=gateway.verifier)
+        app = create_app(database_path=folder / 'game.sqlite3', media_settings=Settings(repo.path, generation_enabled=True, asset_directory=folder / 'assets'), session_verifier=gateway.verifier)
         async with app.router.lifespan_context(app), httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test') as client:
             store = AssetStore(repo, folder / 'assets')
             data = io.BytesIO(); Image.new('RGB', (8, 8), '#524858').save(data, format='PNG')

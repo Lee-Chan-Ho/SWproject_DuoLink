@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import type { User } from 'firebase/auth';
 import { FirebasePortal } from '../src/FirebasePortal';
-import { firebaseLogout, loadFirebaseSession, updatesPreference } from '../src/services/firebaseAuth';
+import { firebaseLogin, firebaseLogout, loadFirebaseSession, updatesPreference } from '../src/services/firebaseAuth';
 import { useGameVoice } from '../src/services/voice/useGameVoice';
 import { accountStorage } from '../src/services/mockAuth';
 import { VoicePreferencesStore } from '../src/state/voicePreferences';
@@ -15,11 +15,77 @@ vi.mock('firebase/auth', () => ({ onIdTokenChanged: (_auth: unknown, observer: (
 vi.mock('../src/services/firebaseAuth', () => ({
   firebaseAuth: () => ({ currentUser: identity.user }), firebaseLogin: vi.fn(), firebaseLogout: vi.fn(), firebaseMessage: () => '연결 실패',
   loadFirebaseSession: vi.fn(async (user: User) => ({ uid: user.uid, role: 'USER', expires_at: Date.now() / 1000 + 3600 })),
-  firebaseRequest: vi.fn(), firebaseImage: vi.fn(), updatesPreference: vi.fn(async () => false), FirebaseReviewApi: class { async connect() {} async list() { return []; } },
+  firebaseRequest: vi.fn(), firebaseImage: vi.fn(), updatesPreference: vi.fn(async () => false), loadSignupPolicy: vi.fn(async () => ({enabled: false})), FirebaseReviewApi: class { async connect() {} async list() { return []; } },
 }));
 const user = (uid: string) => ({ uid, email: uid + '@example.invalid' }) as User;
 beforeEach(() => { localStorage.clear(); identity.user = user('first'); history.replaceState(null, '', '/game'); vi.mocked(loadFirebaseSession).mockClear(); vi.mocked(firebaseLogout).mockClear(); });
-afterEach(() => { cleanup(); localStorage.clear(); });
+afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear(); vi.unstubAllGlobals(); });
+
+it('opens the final story after Firebase login and checks owned saves through a same-origin request', async () => {
+  const id = 'a'.repeat(32);
+  identity.user = { ...user('first'), getIdToken: vi.fn(async () => 'fixture-firebase-id-token') } as unknown as User;
+  history.replaceState(null, '', '/login');
+  const fetcher = vi.fn(async () => Response.json({session_id: id}));
+  vi.stubGlobal('fetch', fetcher);
+  render(<FirebasePortal finalStory />);
+  expect(await screen.findByRole('button', {name:'내 이야기 이어하기'})).toBeTruthy();
+  expect(screen.queryByText('Firebase 인증')).toBeNull();
+  fireEvent.click(screen.getByRole('button', {name:'메뉴'}));
+  expect(screen.queryByText('개발 메뉴')).toBeNull();
+  expect(location.pathname).toBe('/game');
+  expect(location.search).toBe('');
+  expect(fetcher).toHaveBeenCalledWith('/api/account/game/latest', expect.objectContaining({
+    headers: new Headers({Accept:'application/json', Authorization:'Bearer fixture-firebase-id-token'}),
+  }));
+  expect(sessionStorage.getItem('duolink.preview.firebase-final:first.duolink.backend-session.v1.local-preview.selected')).toBe(id);
+  const archived = sessionStorage.getItem('duolink.preview.firebase-final:first.duolink.backend-session.v1.local-preview.'+id);
+  expect(archived).toContain('firebase-account');
+  expect(archived).not.toContain('fixture-firebase-id-token');
+});
+
+it('sends signed-out final game visitors to login without requesting saved games', async () => {
+  identity.user = null;
+  const fetcher = vi.fn();
+  vi.stubGlobal('fetch', fetcher);
+  render(<FirebasePortal finalStory />);
+  expect(await screen.findByRole('heading', {name:'다시 만나 반가워요.'})).toBeTruthy();
+  expect(location.pathname).toBe('/login');
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('keeps the form visible when Firebase signs in but the game server rejects the session', async () => {
+  identity.user = null;
+  history.replaceState(null, '', '/login');
+  const verified = user('first');
+  vi.mocked(firebaseLogin).mockImplementationOnce(async () => {
+    identity.user = verified;
+    identity.observer?.(verified);
+    return verified;
+  });
+  let reject!: (reason: unknown) => void;
+  vi.mocked(loadFirebaseSession).mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+  vi.mocked(firebaseLogout).mockImplementationOnce(async () => {
+    identity.user = null;
+    identity.observer?.(null);
+  });
+  render(<FirebasePortal finalStory />);
+  const email = await screen.findByLabelText<HTMLInputElement>('이메일');
+  fireEvent.change(email, {target:{value:'first@example.invalid'}});
+  fireEvent.change(screen.getByLabelText('비밀번호'), {target:{value:'fixture-only-password'}});
+  fireEvent.click(screen.getByRole('button', {name:/^로그인/}));
+  await screen.findByRole('button', {name:/로그인 확인 중/});
+  expect(screen.getByLabelText('이메일')).toBe(email);
+  await act(async () => { reject({code:'CONNECTION_UNKNOWN'}); });
+  expect((await screen.findByRole('alert')).textContent).toContain('서버에 로그인할 수 없습니다.');
+  expect(location.pathname).toBe('/login');
+  expect(screen.getByLabelText('이메일')).toBe(email);
+  expect(email.value).toBe('first@example.invalid');
+  expect(screen.queryByRole('button',{name:'로그인 상태 다시 확인'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'로그아웃'})).toBeNull();
+  expect(firebaseLogout).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button',{name:'로그인 오류 닫기'}));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
 
 it('preserves the active game and unsent draft through successful focus revalidation', async () => {
   render(<FirebasePortal />);
@@ -139,4 +205,12 @@ it('isolates all three voice preferences by UID, restores them for the same UID 
   expect(b.result.current.preferences.getSnapshot()).toEqual({ master_enabled: false, player_enabled: true, npc_enabled: true }); b.unmount();
   const restored = renderHook(() => useGameVoice(store, storage('first')));
   expect(restored.result.current.preferences.getSnapshot()).toEqual({ master_enabled: true, player_enabled: false, npc_enabled: true });
+});
+
+it('keeps signup reachable when the Firebase final-story mode is active', async () => {
+  identity.user = null;
+  history.replaceState(null, '', '/signup');
+  render(<FirebasePortal finalStory />);
+  expect(await screen.findByRole('heading', { name: '회원가입' })).toBeTruthy();
+  expect(location.pathname).toBe('/signup');
 });

@@ -53,3 +53,7 @@ browser format compatibility, real cloned playback and B message validation rema
 unverified. This development source must be replaced by a negotiated B confirmation
 contract before production use. Full account deletion and remote storage remain
 separate team decisions; individual voice-profile deletion is implemented locally.
+
+## Unified product boundary
+
+The integrated product leaves voice and engine configuration off by default. Even when both environment flags are explicitly enabled, DEVELOPMENT_CONFIRMED synthesis remains closed because B session/message ownership has not been integrated. Only an isolated validation factory may explicitly pass allow_development_voice=True with synthetic principals/audio/engine. This is not a public request field or an environment switch and is never enabled by the product launcher. No local_b_* context is sent from BackendGamePage to voice or media APIs. Voice POST bodies are bounded before JSON parsing, including actual received bytes.

@@ -1,1 +1,1 @@
-"""DUOLINK role A media module; game state is owned by role B."""
+"""DuoLink modular game and media API package."""

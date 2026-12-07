@@ -11,7 +11,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-REGISTRY_SHA256 = '2c3bfa95518fb1c5ad51bf8ca6e7ff895c0ab80798573781c9a8dc61e1c82484'
+REGISTRY_SHA256 = 'fc7bc680f247ccfcafabcadd89a19bdc3bf8f272f27c08c48bfd606ccebb11cf'
 IDENTIFIER = re.compile(r'^[A-Za-z0-9_-]{1,128}$')
 DIGEST = re.compile(r'^[a-f0-9]{64}$')
 

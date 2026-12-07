@@ -17,13 +17,13 @@ export function firebaseMessage(code: string) {
   if (code === 'REQUEST_CANCELLED') return '요청이 취소되었습니다. 필요하면 다시 시도해 주세요.';
   if (['ASSET_NOT_FOUND', 'ASSET_NOT_REUSABLE', 'ASSET_VERSION_CONFLICT'].includes(code)) return '자산 상태나 접근 권한이 변경되었습니다. 목록을 새로고침해 주세요.';
   if (['ASSET_FILE_UNAVAILABLE', 'ASSET_FILE_MISSING_OR_CHANGED'].includes(code)) return '서버에서 원본 파일을 확인할 수 없습니다. 관리자에게 복구 상태를 확인해 주세요.';
-  if (['ACCOUNT_NOT_ACTIVE', 'ACCOUNT_SCOPE_NOT_READY', 'ACCOUNT_BINDING_INVALID'].includes(code)) return '계정의 서버 권한 정보가 아직 준비되지 않았습니다. 계정 역할 등록을 확인해 주세요.';
-  if (code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found') return 'Firebase 콘솔에서 이메일·비밀번호 로그인을 활성화해 주세요.';
+  if (['ACCOUNT_NOT_ACTIVE', 'ACCOUNT_SCOPE_NOT_READY', 'ACCOUNT_BINDING_INVALID'].includes(code)) return '이 계정은 아직 로그인할 수 없습니다. 운영 담당자에게 문의해 주세요.';
+  if (code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found') return '현재 이메일 로그인을 이용할 수 없습니다. 잠시 뒤 다시 시도해 주세요.';
   if (['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password', 'auth/invalid-email'].includes(code)) return '이메일과 비밀번호를 확인해 주세요.';
   if (['UNAUTHORIZED', 'SESSION_EXPIRED', 'SESSION_REVOKED', 'auth/user-disabled'].includes(code)) return '로그인이 만료되었거나 계정이 비활성 상태입니다. 다시 로그인해 주세요.';
   if (code === 'CAPABILITY_REQUIRED' || code === 'ACCOUNT_SCOPE_REVOKED') return '현재 계정으로 접근할 수 없습니다. 담당자에게 권한을 확인해 주세요.';
   if (code === 'auth/too-many-requests') return '요청이 많아 잠시 로그인할 수 없습니다. 잠시 후 다시 시도해 주세요.';
-  return 'Firebase 또는 서버 연결을 확인하고 다시 시도해 주세요.';
+  return '계정 정보를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
 }
 export async function firebaseLogin(email: string, password: string) {
   try { const auth = firebaseAuth(); await setPersistence(auth, browserSessionPersistence); return (await signInWithEmailAndPassword(auth, email.trim(), password)).user; }

@@ -1,0 +1,14 @@
+.backend-cover { min-height: 480px; display: grid; place-content: center; text-align: center; padding: 40px; color: #514258; background: linear-gradient(145deg,#e9e3eb,#faf4ea); border-radius: 22px; }
+.backend-cover p { font-size: 28px; }
+.backend-game .backend-stage { background: linear-gradient(155deg,#d9dfe5,#e8dfdf 55%,#f4ebe0); }
+.backend-location { position: absolute; top: 7%; left: 7%; right: 7%; color: #403c48; }
+.backend-location h1 { font-size: clamp(30px,4vw,58px); margin: 16px 0; }
+.backend-location p { line-height: 1.6; }
+.backend-game .conversation { max-height: 62%; overflow: auto; }
+.backend-ending { padding: 12px 16px; background: #f7ebd4; color: #493a25; border-radius: 10px; margin-bottom: 10px; }
+.backend-game .recovery-actions { flex-wrap: wrap; }
+@media(max-height:800px) { .backend-location { top: 4%; } .backend-location h1 { font-size: 30px; margin: 6px 0; } .backend-location p { margin: 4px 0; font-size: 12px; } }
+
+.backend-game .conversation { background: #171923; }
+.backend-game .backend-location .eyebrow { color: #665367; }
+.backend-game .scene-tools .secondary-button { background: #302333; color: #fff6ff; }

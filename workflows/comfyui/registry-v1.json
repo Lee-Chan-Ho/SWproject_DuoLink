@@ -2,7 +2,7 @@
   "version": 1,
   "status": "EXPERIMENTAL_NOT_FINAL_TEAM_STYLE",
   "result_quality": "REVIEW_PENDING",
-  "model_lock_sha256": "74f96bfc2c68d05de86a529168acab6b229079c68e77ce0b0cd1f9cde0bd37be",
+  "model_lock_sha256": "1f6754d731e0a620c86cae6f27cee324164ad28a9464638d732fc8038173a6e1",
   "allowed_nodes": [
     "CLIPLoader",
     "CLIPTextEncode",
@@ -37,7 +37,7 @@
       "workflow_id": "zimage-scene",
       "version": "v1",
       "path": "scene/zimage-scene-v1.json",
-      "sha256": "39489878c5fd69d2610a8e9b2e27685d9d4a64616268c73c6f2e27d0ff84f2fe",
+      "sha256": "87be782d55d7618257f7b9a601aab01286e61b0e70c13167e57dc523850a36b8",
       "purposes": [
         "BACKGROUND",
         "EVENT"
@@ -63,7 +63,7 @@
       "workflow_id": "zimage-character",
       "version": "v1",
       "path": "character/zimage-portrait-birefnet-v1.json",
-      "sha256": "bdaf08ef83e8f4bddf8fedea9b371052098ac4c8e78f54cab7c3d58dbfb04bf5",
+      "sha256": "4e63ff540452b2913fcd6db7120ab4c26fd8808a5216e2144f19ef3e0380e433",
       "purposes": [
         "CHARACTER"
       ],
@@ -88,7 +88,7 @@
       "workflow_id": "zimage-variant",
       "version": "v1",
       "path": "character_variant/zimage-img2img-v1.json",
-      "sha256": "91723a1f995aabfdc95e51e233107a7dbc8b10140451574082b50e2b42c71260",
+      "sha256": "db09ba7ab50d8415ff0212943b5bde37f968808d75914968de22d37610a9a017",
       "purposes": [
         "CHARACTER_VARIANT"
       ],
@@ -121,7 +121,7 @@
       "workflow_id": "birefnet-rgba",
       "version": "v1",
       "path": "postprocess/birefnet-rgba-v1.json",
-      "sha256": "323447a93fd334d949914a784aacc5a5632625e26ffe8a9d7fd915d7a4dd3081",
+      "sha256": "d3ed550f8af1a2447d6584f3ee7c10bd4bf0db7a21eea1beb9abe176aa21eaa9",
       "purposes": [
         "POSTPROCESS"
       ],
@@ -135,7 +135,7 @@
       "workflow_id": "layer-composite",
       "version": "v1",
       "path": "postprocess/layer-composite-v1.json",
-      "sha256": "a5e17893520020839783192cc2f631b91fd95046c304f2e10653ca9f6004eee0",
+      "sha256": "60a108f4acae16d7cc4f7f250431ed014594e6a0c052d0ddb0951fc827d75ad2",
       "purposes": [
         "POSTPROCESS"
       ],

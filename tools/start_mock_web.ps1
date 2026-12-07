@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateRange(1024,65535)][int]$Port=5180)
+param([ValidateRange(1024,65535)][int]$Port=5180,[string]$NodeExe)
 $ErrorActionPreference='Stop'
 $taskRoot=Split-Path -Parent $PSScriptRoot
 if (Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue) {
@@ -14,7 +14,9 @@ if (Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyCon
 $taskLogs=Join-Path $taskRoot '.local/mock-web'
 New-Item -ItemType Directory -Force -Path $taskLogs | Out-Null
 $env:VITE_GAME_API_MODE='mock'
-$taskProcess=Start-Process -FilePath (Get-Command node).Source -ArgumentList @('node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',"$Port") -WorkingDirectory (Join-Path $taskRoot 'frontend') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $taskLogs 'stdout.log') -RedirectStandardError (Join-Path $taskLogs 'stderr.log')
+. (Join-Path $PSScriptRoot 'resolve_node.ps1')
+$taskNode=Resolve-DuoLinkNode -NodeExe $NodeExe
+$taskProcess=Start-Process -FilePath $taskNode -ArgumentList @('node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',"$Port") -WorkingDirectory (Join-Path $taskRoot 'frontend') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $taskLogs 'stdout.log') -RedirectStandardError (Join-Path $taskLogs 'stderr.log')
 @{Pid=$taskProcess.Id;Url="http://127.0.0.1:$Port/login";Mode='mock'} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $taskLogs 'process.json') -Encoding utf8
 for ($taskAttempt=0;$taskAttempt -lt 30;$taskAttempt++) {
     if ($taskProcess.HasExited) { throw 'Preview process exited. See .local/mock-web/stderr.log.' }

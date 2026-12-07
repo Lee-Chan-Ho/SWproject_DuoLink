@@ -49,7 +49,7 @@ test('settings recording prepares an account-local sample and the chat request t
   await page.getByRole('button', { name: /새로운 이야기 시작/ }).click();
   const toggle = page.getByRole('switch', { name: '내 음성 사용 요청' });
   await expect(toggle).toBeEnabled(); await toggle.check();
-  await expect(toggle).toBeChecked(); await expect(page.getByText(/사용 요청 ON · 엔진 연결 전에는 기본 TTS/)).toBeVisible();
+  await expect(toggle).toBeChecked(); await expect(page.getByText(/사용 요청 ON · 서버 등록·엔진 준비 전에는 기본 TTS 설정을 따릅니다./)).toBeVisible();
   await page.screenshot({ path: '../.local/ui-qa/voice-clone-chat-toggle.png' });
   await page.reload(); await page.getByRole('button', { name: '이어하기', exact: true }).click();
   await expect(page.getByRole('switch', { name: '내 음성 사용 요청' })).toBeChecked();

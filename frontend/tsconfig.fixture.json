@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.json","include":["src","e2e-fixtures","vite.config.ts","vite.fixture.config.ts"]}

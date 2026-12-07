@@ -5,6 +5,7 @@ Does not start/restart HTTP servers, install dependencies or download models.
 """
 import argparse
 from pathlib import Path
+from runtime_paths import require_media_database
 import sys
 import subprocess
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'backend'))
@@ -33,6 +34,7 @@ def main():
         free=int(result.stdout.splitlines()[0].strip())
     except (OSError,ValueError,IndexError,subprocess.SubprocessError):parser.error('Could not establish free GPU memory; no model was started')
     if free<args.min_free_vram_mib:parser.error('Insufficient free GPU memory; no model was started')
+    args.database=require_media_database(args.database)
     repository=MediaRepository(args.database)
     store=VoiceRepository(repository,args.voice_directory)
     engine=IsolatedQwenEngine(args.engine_python,ROOT/'voice-engine/qwen_runner.py',args.model)

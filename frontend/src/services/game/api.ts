@@ -10,7 +10,8 @@ export class GameApiError extends Error {
 }
 
 export interface GameApi {
-  readonly mode: 'http' | 'mock' | 'ollama';
+  readonly mode: 'http' | 'mock' | 'ollama' | 'backend';
+  discardPending?(sessionId: string, request: TurnRequest): void;
   savedSessionId?(): string | null;
   selectSession?(sessionId: string): void;
   pendingRequest?(sessionId: string): TurnRequest | null;

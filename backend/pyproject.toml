@@ -19,8 +19,8 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["."]
+testpaths = ["tests_game", "tests_media", "tests_integration", "tests_product"]
+pythonpath = [".", "tests_support"]
 
 [tool.uv]
 package = false
