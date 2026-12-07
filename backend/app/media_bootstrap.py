@@ -84,6 +84,7 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
             if bridge:
                 cleanup.push_async_callback(bridge.close)
             application.state.repository = MediaRepository(settings.database_path, journal_mode=settings.journal_mode)
+            application.state.assets = AssetStore(application.state.repository, settings.asset_directory or settings.database_path.parent/'assets')
             application.state.session_verifier=session_verifier
             application.state.signup_gateway = None
             application.state.firebase_gateway = None
@@ -100,7 +101,6 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
                     application.state.signup_gateway = firebase
             if settings.generation_enabled:
                 application.state.generation_queue=GenerationQueue(application.state.repository)
-                application.state.assets=AssetStore(application.state.repository,settings.asset_directory or settings.database_path.parent/'assets')
                 application.state.composer=SceneComposer(application.state.repository,WorkflowRegistry(),application.state.assets)
                 application.state.reviews=ReviewService(application.state.repository,application.state.assets,application.state.generation_queue)
                 application.state.asset_queries=AssetQueries(application.state.repository,application.state.assets)

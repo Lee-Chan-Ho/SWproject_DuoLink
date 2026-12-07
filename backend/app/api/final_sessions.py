@@ -7,8 +7,10 @@ import binascii
 from typing import Literal
 from app.api.sessions import Store,Token,Scenarios
 from app.schemas.final_state import FinalGameState,ProfileUpdate,ProfileResult,FinalSnapshot
-from app.database.store import SessionNotFound
+from app.database.store import AccountGameAccess, SessionNotFound
 from app.database.final_store import update_profile
+from app.image_manager.final_artwork import local_image, local_slots
+from app.image_manager.repository import RepositoryError
 from app.services.final_scene import final_scene
 from app.services.story_artwork import ArtworkUnavailable, configured_artwork, scene_slots
 from app.services.final_voice import configured_heroine, configured_voice, synthesize_heroine, synthesize_voice, voice_error
@@ -112,7 +114,7 @@ def get_final(session_id:str,store:Store,token:Token,scenarios:Scenarios):
 
 
 @router.get('/{session_id}/final/artwork/{context_id}')
-def get_artwork(session_id: str, context_id: str, store: Store, token: Token, scenarios: Scenarios,
+def get_artwork(session_id: str, context_id: str, request: Request, store: Store, token: Token, scenarios: Scenarios,
                 response: Response, slot: str | None = None):
     state = store.get_state(session_id, token)
     if not isinstance(state, FinalGameState):
@@ -122,17 +124,47 @@ def get_artwork(session_id: str, context_id: str, store: Store, token: Token, sc
         raise HTTPException(409, detail={"code": "STALE_ARTWORK", "message": "장면이 변경되었습니다."})
     headers = {"Cache-Control": "private, no-store"}
     response.headers.update(headers)
+    private, pending = {}, False
+    if isinstance(token, AccountGameAccess):
+        assets = request.app.state.assets
+        try:
+            private, pending = local_slots(assets, token, session_id, scene)
+        except RepositoryError:
+            private = {}
+    artwork, items, slots = None, {}, {}
+    catalog_unavailable = False
     try:
         artwork = configured_artwork()
         items = artwork.items() if artwork is not None and not scene["remote"] else {}
         slots = scene_slots(scene, items)
-        if slot is None:
-            return {"slots": slots}
-        if slot not in slots:
-            raise HTTPException(404, detail={"code": "ARTWORK_NOT_FOUND", "message": "장면 이미지가 없습니다."})
-        return Response(artwork.image(items[slots[slot]]), media_type="image/png", headers=headers)
     except ArtworkUnavailable:
-        raise HTTPException(503, detail={"code": "ARTWORK_UNAVAILABLE", "message": "장면 이미지를 불러오지 못했습니다."}) from None
+        catalog_unavailable = True
+    if 'cg' in slots:
+        private, pending = {}, False
+    if slot is None and (private or pending or not catalog_unavailable):
+        manifest = {**slots, **{key: f"local:{row['asset_id']}:{row['version']}" for key, row in private.items()}}
+        return {"slots": manifest, **({"pending": True} if pending else {})}
+    if slot in private:
+        row = private[slot]
+        content = local_image(assets, row)
+        if content is not None:
+            current = store.get_state(session_id, token)
+            if final_scene(current, scenarios.for_state(current))['context_id'] != context_id:
+                raise HTTPException(409, detail={"code": "STALE_ARTWORK", "message": "장면이 변경되었습니다."}, headers=headers)
+            try:
+                fresh, _ = local_slots(assets, token, session_id, scene)
+            except RepositoryError:
+                fresh = {}
+            if fresh.get(slot) == row:
+                return Response(content, media_type="image/png", headers=headers)
+    if slot in slots:
+        try:
+            return Response(artwork.image(items[slots[slot]]), media_type="image/png", headers=headers)
+        except ArtworkUnavailable:
+            catalog_unavailable = True
+    if catalog_unavailable:
+        raise HTTPException(503, detail={"code": "ARTWORK_UNAVAILABLE", "message": "장면 이미지를 불러오지 못했습니다."}, headers=headers)
+    raise HTTPException(404, detail={"code": "ARTWORK_NOT_FOUND", "message": "장면 이미지가 없습니다."}, headers=headers)
 
 @router.post('/{session_id}/profile',response_model=ProfileResult)
 def set_profile(session_id:str,body:ProfileUpdate,store:Store,token:Token,scenarios:Scenarios):

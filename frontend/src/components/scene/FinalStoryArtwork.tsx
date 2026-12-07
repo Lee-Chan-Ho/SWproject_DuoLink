@@ -11,28 +11,49 @@ export function FinalStoryArtwork({api, session, context}: {
   const [images, setImages] = useState<Images>({});
   const [epilogue, setEpilogue] = useState(false);
   const [failure, setFailure] = useState(false);
+  const [pending, setPending] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    const urls: Images = {};
+    const visible: Partial<Record<ArtworkSlot, { id: string; url: string }>> = {};
+    let timer: number | undefined;
+    let polling = false;
     async function load() {
       try {
-        const files = await api.artwork(session, context, controller.signal);
+        const { slots, pending: generating } = await api.artworkManifest(session, context, controller.signal);
         if (controller.signal.aborted) return;
-        for (const file of files) {
-          if (file) urls[file[0]] = URL.createObjectURL(file[1]);
+        const entries = Object.entries(slots) as [ArtworkSlot, string][];
+        const updated = await Promise.all(entries.filter(([slot, id]) => visible[slot]?.id !== id)
+          .map(async ([slot, id]) => ({ slot, id, blob: await api.artworkImage(session, context, controller.signal, slot).catch(() => null) })));
+        if (controller.signal.aborted) return;
+        for (const slot of Object.keys(visible) as ArtworkSlot[]) {
+          if (slots[slot] !== undefined) continue;
+          URL.revokeObjectURL(visible[slot]!.url);
+          delete visible[slot];
         }
-        setImages(urls);
-        setFailure(files.some(file => file === null));
+        for (const { slot, id, blob } of updated) {
+          if (!blob) continue;
+          if (visible[slot]) URL.revokeObjectURL(visible[slot].url);
+          visible[slot] = { id, url: URL.createObjectURL(blob) };
+        }
+        setImages(Object.fromEntries(Object.entries(visible).map(([slot, item]) => [slot, item.url])));
+        if (!visible.epilogue) setEpilogue(false);
+        setFailure(updated.some(file => file.blob === null));
+        polling = Boolean(generating);
+        setPending(polling);
+        if (polling) timer = window.setTimeout(() => { void load(); }, 2000);
       } catch {
-        if (!controller.signal.aborted) setFailure(true);
+        if (controller.signal.aborted) return;
+        setFailure(true);
+        if (polling) timer = window.setTimeout(() => { void load(); }, 5000);
       }
     }
     void load();
     return () => {
       controller.abort();
-      for (const url of Object.values(urls)) URL.revokeObjectURL(url);
+      window.clearTimeout(timer);
+      for (const item of Object.values(visible)) URL.revokeObjectURL(item.url);
     };
   }, [api, session, context, attempt]);
 
@@ -45,7 +66,7 @@ export function FinalStoryArtwork({api, session, context}: {
   const retry = failure && <div className="final-artwork-retry">
     <span role="status">장면을 불러오지 못했어요.</span>
     <button type="button" className="text-button" onClick={() => {
-      setImages({}); setFailure(false); setEpilogue(false); setAttempt(value => value + 1);
+      setImages({}); setFailure(false); setPending(false); setEpilogue(false); setAttempt(value => value + 1);
     }}>장면 다시 불러오기</button>
   </div>;
 
@@ -63,6 +84,7 @@ export function FinalStoryArtwork({api, session, context}: {
   return <>
     {images.background && <img className="final-artwork-backdrop" src={images.background} alt="" onError={() => imageError('background')} />}
     {images.character && <img className="final-artwork-character" src={images.character} alt="한서윤" onError={() => imageError('character')} />}
+    {pending && !failure && <p className="final-artwork-retry" role="status">장면 이미지를 만들고 있어요.</p>}
     {retry}
   </>;
 }

@@ -12,7 +12,9 @@ const profileRequestSchema = z.strictObject({
 });
 const artworkSlots = ['background', 'character', 'cg', 'epilogue'] as const;
 export type ArtworkSlot = typeof artworkSlots[number];
-const artworkSchema = z.strictObject({ slots: z.partialRecord(z.enum(artworkSlots), z.string()) });
+const artworkSchema = z.strictObject({
+ slots: z.partialRecord(z.enum(artworkSlots), z.string()), pending: z.boolean().optional(),
+});
 
 export class FinalBackendApi extends BackendGameApi {
  constructor(fetcher?: typeof fetch, private readonly scopedStorage?: Storage, turnTimeout?: number) {
@@ -80,23 +82,25 @@ export class FinalBackendApi extends BackendGameApi {
   });
  }
 
- async artwork(id: string, context: string, signal: AbortSignal) {
-  const path = `/sessions/${encodeURIComponent(id)}/final/artwork/${encodeURIComponent(context)}`;
-  const {slots} = this.parse(artworkSchema, await this.request(path, 'GET', undefined, id));
-  if (signal.aborted) return [];
-  return Promise.all(Object.keys(slots).map(async key => {
-   const slot = z.enum(artworkSlots).parse(key);
-   try {
-    const response = await this.fetcher.call(globalThis, `/api${path}?slot=${slot}`, {
-     headers: {Authorization: 'Bearer ' + this.archive.read(id).session_token},
-     redirect: 'error', credentials: 'omit', signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-    });
-    if (response.ok && response.headers.get('Content-Type') === 'image/png') {
-     return [slot, await response.blob()] as const;
-    }
-   } catch { /* The conversation remains available without artwork. */ }
-   return null;
-  }));
+ private requestArtwork(id: string, context: string, signal: AbortSignal, slot?: ArtworkSlot) {
+  const path = `/api/sessions/${encodeURIComponent(id)}/final/artwork/${encodeURIComponent(context)}`;
+  return this.fetcher.call(globalThis, path + (slot ? `?slot=${slot}` : ''), {
+   headers: {Authorization: 'Bearer ' + this.archive.read(id).session_token},
+   redirect: 'error', credentials: 'omit', cache: 'no-store',
+   signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+  });
+ }
+
+ async artworkManifest(id: string, context: string, signal: AbortSignal) {
+  const response = await this.requestArtwork(id, context, signal);
+  if (!response.ok) throw new Error('Artwork unavailable');
+  return this.parse(artworkSchema, await response.json());
+ }
+
+ async artworkImage(id: string, context: string, signal: AbortSignal, slot: ArtworkSlot) {
+  const response = await this.requestArtwork(id, context, signal, slot);
+  if (response.ok && response.headers.get('Content-Type') === 'image/png') return response.blob();
+  return null;
  }
 
  async createFinal(profile:PlayerProfile) {

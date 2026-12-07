@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
+import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {StrictMode} from 'react';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {FinalGamePage} from '../src/pages/FinalGamePage';
@@ -7,6 +7,7 @@ import {FinalBackendApi,type FinalView} from '../src/services/game/finalBackend'
 import {playerProfileSchema,finalSnapshotSchema} from '../src/types/finalGame';
 import {BrowserSpeechDriver} from '../src/services/voice/browserSpeech';
 import {backendSnapshot} from '../src/services/game/backendSnapshotMapper';
+import {FinalStoryArtwork} from '../src/components/scene/FinalStoryArtwork';
 const profile=playerProfileSchema.parse({name:'민준'});
 function view(version=0,ending:'NORMAL'|'BAD'|'HAPPY'|null=null):FinalView {
  return {state:{session_id:'final_session',world_id:'duolink_final',scenario_version:1,scenario_digest:'a'.repeat(64),state_version:version,scene:{location_id:'loc_classroom',character_id:'character_01',emotion:'neutral',revision:0},story:{active_event_id:ending?null:'event_01_first_meeting',event_status:{event_01_first_meeting:ending?'COMPLETED':'ACTIVE'},event_results:{},ending_id:ending},relationships:{character_01:{affection:50,trust:50,status:'NEW'}},pending_actions:[]},page:{messages:[],next_before_id:null},final:finalSnapshotSchema.parse({session_id:'final_session',state_version:version,scenario_version:1,scenario_digest:'a'.repeat(64),profile,chapter:1,chapter_title:'우연한 첫 만남',location_name:'강의실',character_name:'한서윤',situation:'대학교 마지막 학기 교양 수업입니다.',opening_reply:'안녕하세요. 이번 교양 수업 3조 맞으세요?',day:0,ever_dated:false,known_profile:{},confirmed_facts:{},event_results:{},reward_receipts:[],future_records:[],relationship_attempts:[],promises:{},story_context:{},scene_mapping:{character_id:'character_01',appearance_id:'seoyoon_base_v1',outfit_id:'outfit_casual',emotion:'neutral',pose_id:null,location_id:'loc_classroom',time_of_day:'afternoon',event_id:'event_01_first_meeting',ending_id:ending,generation_allowed:false,cg_id:null,remote:false,asset_status:'UNAPPROVED_MAPPING_ONLY',context_id:'a'.repeat(64),state_version:version,scene_revision:0}})};
@@ -19,6 +20,33 @@ beforeEach(()=>{
  vi.spyOn(HTMLMediaElement.prototype,'pause').mockImplementation(()=>{});
 });
 afterEach(()=>{cleanup();sessionStorage.clear();localStorage.clear();vi.restoreAllMocks();});
+
+it('keeps the fallback while generating and replaces it only with the current scene result',async()=>{
+ const api=apiWith();
+ const manifest=vi.spyOn(api,'artworkManifest')
+   .mockResolvedValueOnce({slots:{background:'fallback'},pending:true})
+   .mockResolvedValueOnce({slots:{background:'local:asset:1'}})
+   .mockResolvedValueOnce({slots:{}});
+ vi.spyOn(api,'artworkImage').mockResolvedValue(new Blob(['fixture'],{type:'image/png'}));
+ vi.spyOn(URL,'createObjectURL').mockReturnValueOnce('blob:fallback').mockReturnValueOnce('blob:generated');
+ const revoke=vi.spyOn(URL,'revokeObjectURL').mockImplementation(()=>{});
+ vi.useFakeTimers();
+ try {
+   const {container,rerender}=render(<FinalStoryArtwork key="scene-one" api={api} session="final_session" context="scene-one"/>);
+   await act(async()=>{});
+   expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:fallback');
+   expect(screen.getByRole('status').textContent).toContain('만들고 있어요');
+   await act(async()=>{await vi.advanceTimersByTimeAsync(2000);});
+   expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:generated');
+   expect(screen.queryByRole('status')).toBeNull();
+   expect(revoke).toHaveBeenCalledWith('blob:fallback');
+   rerender(<FinalStoryArtwork key="scene-two" api={api} session="final_session" context="scene-two"/>);
+   await act(async()=>{await vi.advanceTimersByTimeAsync(4000);});
+   expect(container.querySelector('img')).toBeNull();
+   expect(revoke).toHaveBeenCalledWith('blob:generated');
+   expect(manifest.mock.calls.map(([,context])=>context)).toEqual(['scene-one','scene-one','scene-two']);
+ } finally { vi.useRealTimers(); }
+});
 
 it.each([{name:''},{name:'가'.repeat(31)},{name:'민준',age:17},{name:'민준',age:121},{name:'민준',major:'가'.repeat(101)},{name:'민준',career_goal:'가'.repeat(161)},{name:'민준',introduction:'가'.repeat(501)},{name:'민\n준'},{name:'민준',year:3},{name:'민준',semester:1}])('profile rejects invalid field limits %j',value=>expect(playerProfileSchema.safeParse(value).success).toBe(false));
 it('profile defaults and optional values match backend',()=>{expect(playerProfileSchema.parse({name:'민준'})).toEqual(profile);expect(profile.age).toBe(23);expect(profile.year).toBe(4);expect(profile.semester).toBe(2);expect(profile.major).toBeNull();});
