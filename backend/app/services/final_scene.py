@@ -2,6 +2,7 @@
 import hashlib
 from datetime import date,timedelta
 from app.services.final_director import main_ids
+from app.services.final_guidance import event_situation
 
 
 def final_scene(state,bundle):
@@ -27,7 +28,7 @@ def story_context(state,bundle):
     active=next((e for e in bundle.events if e.event_id==state.story.active_event_id),None)
     ready=active is not None and state.scene.location_id in active.allowed_locations
     event=None if active is None else dict(id=active.event_id,ready_at_location=ready,allowed_locations=active.allowed_locations)
-    if ready:event.update(title=active.title,intro=active.description,outcomes=[o.outcome_id for o in active.outcomes])
+    if ready:event.update(title=active.title,intro=event_situation(state,active,bundle),outcomes=[o.outcome_id for o in active.outcomes])
     fixed=dict(name=char.name,age=char.age,occupation=char.occupation,personality=char.personality,speech_style=char.speech_style[state.relationships[char.character_id].status])
     if f.facts.get('past_disclosed'):fixed['disclosed_past']='2학년 때 약 1년 교제 후 반복된 약속 위반과 소통 부족으로 이별했다.'
     return dict(character=fixed,chapter=f.chapter,day=f.day,event=event,scene=state.scene.model_dump(),relationship=state.relationships[char.character_id].model_dump(),disclosed_player=dict(f.known_profile),confirmed_facts=dict(f.facts),completed_events=dict(state.story.event_results),pending=[x.model_dump() for x in state.pending_actions],shared_promises={k:v.model_dump() for k,v in f.promises.items()},allowed_actions=sorted(__import__('app.schemas.final_policy',fromlist=['ACTIONS']).ACTIONS))
@@ -35,4 +36,4 @@ def story_context(state,bundle):
 
 def final_snapshot(state,bundle):
     f=state.final_story
-    return dict(opening_reply=f.opening_reply,chapter_title=next(c.title for c in bundle.final_policy.chapters if c.number==f.chapter),location_name=next(l.name for l in bundle.locations if l.location_id==state.scene.location_id),character_name=next(c.name for c in bundle.characters if c.character_id==state.scene.character_id),situation=next((e.description for e in bundle.events if e.event_id==state.story.active_event_id),None),session_id=state.session_id,state_version=state.state_version,scenario_version=state.scenario_version,scenario_digest=state.scenario_digest,profile=f.profile.model_dump() if f.profile else None,chapter=f.chapter,day=f.day,ever_dated=f.ever_dated,known_profile=dict(f.known_profile),confirmed_facts=dict(f.facts),event_results=dict(state.story.event_results),reward_receipts=list(f.reward_ledger),future_records=list(f.future_records),relationship_attempts=list(f.relationship_attempts),promises={k:v.model_dump() for k,v in f.promises.items()},scene_mapping=final_scene(state,bundle),story_context=story_context(state,bundle))
+    return dict(opening_reply=f.opening_reply,chapter_title=next(c.title for c in bundle.final_policy.chapters if c.number==f.chapter),location_name=next(l.name for l in bundle.locations if l.location_id==state.scene.location_id),character_name=next(c.name for c in bundle.characters if c.character_id==state.scene.character_id),situation=event_situation(state,next((e for e in bundle.events if e.event_id==state.story.active_event_id),None),bundle),session_id=state.session_id,state_version=state.state_version,scenario_version=state.scenario_version,scenario_digest=state.scenario_digest,profile=f.profile.model_dump() if f.profile else None,chapter=f.chapter,day=f.day,ever_dated=f.ever_dated,known_profile=dict(f.known_profile),confirmed_facts=dict(f.facts),event_results=dict(state.story.event_results),reward_receipts=list(f.reward_ledger),future_records=list(f.future_records),relationship_attempts=list(f.relationship_attempts),promises={k:v.model_dump() for k,v in f.promises.items()},scene_mapping=final_scene(state,bundle),story_context=story_context(state,bundle))

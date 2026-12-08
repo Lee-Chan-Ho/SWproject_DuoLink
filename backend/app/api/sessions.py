@@ -85,11 +85,12 @@ def submit_turn(session_id: str, body: TurnRequest, store: Store, token: Token, 
         if not isinstance(processor,StoryTurnProcessor): raise StoryAIUnavailable('final proposal provider required')
         processor=FinalTurnProcessor(processor.provider)
     if isinstance(processor, StoryTurnProcessor):
-        history, memories = store.story_context(session_id, token, prepared)
+        history, memories = store.story_context(session_id, token, prepared,
+            history_messages=2*getattr(processor.provider,'history_turns',6))
         approved_state, reply, new_memories = processor.process(prepared, body, bundle, history, memories)
-        return store.commit_turn(session_id, token, body, approved_state, reply, new_memories)
+        return store.commit_turn(session_id, token, body, approved_state, reply, new_memories,narration_bundle=bundle)
     approved_state, reply = processor.process(prepared, body)
-    return store.commit_turn(session_id, token, body, approved_state, reply)
+    return store.commit_turn(session_id, token, body, approved_state, reply,narration_bundle=bundle)
 
 
 @router.get('/{session_id}/messages', response_model=MessagePage, responses=PROTECTED_ERRORS)

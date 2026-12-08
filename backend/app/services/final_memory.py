@@ -10,6 +10,12 @@ def declarations(text):
  result={}
  for sentence in re.split(r'[.!。]+',text):
   t=sentence.strip()
+  t=re.sub(r'^(?:(?:아|어|저기)[,\s]+)?(?:안녕하세요|반가워요|반갑습니다)[~,\s]+','',t)
+  intro=re.match(r'^(?:전|저는|나는|난)\s*([가-힣A-Za-z]{1,30}?)(?:이라고|라고)\s*(?:해요|합니다|해)(?=\s|$)',t)
+  if intro:result['name']=intro[1]
+  # Korean self-introductions after an actual greeting can omit '저는'.
+  bare=re.fullmatch(r'([가-힣]{2,5})(?:이라고|라고)\s*(?:합니다|해요|해)',t)
+  if bare and re.search(r'안녕하세요|반갑',text) and not re.search(r'친구|동생|선배|제3자|[\"“”‘’]',text):result['name']=bare[1]
   for field in ['name','major','career_goal','introduction','age','year','semester','gender']:
    value=disclosure(t,field)
    if value is not None:result[field]=value;continue
@@ -26,6 +32,13 @@ def declarations(text):
 
 def record_disclosures(state,request):
  f=state.final_story
+ known_name=f.known_profile.get('name')
+ if known_name and safe_evidence(request.message) and re.search(
+     rf'(?:제|내)\s*이름은?\s*{re.escape(known_name)}(?:이|가)?\s*아니',request.message
+ ) and not re.search(r'[?？]',request.message):
+  f.known_profile.pop('name')
+  f.disclosure_sources.pop('name',None)
+  f.disclosure_message_ids.pop('name',None)
  for k,v in declarations(request.message).items():f.known_profile[k]=v;f.disclosure_sources[k]=request.request_id
 
 def memory_records(text):
@@ -64,6 +77,7 @@ def recall(state,text,memories):
  kind=recall_kind(text)
  if kind is None:
   key='major' if re.fullmatch(r'(?:제|내) 전공(?:이|가|은|을)? (?:뭐였죠|뭐예요|기억해요|기억나|기억해)',clean(text)) else 'career_goal' if re.fullmatch(r'(?:제|내) (?:희망\s*진로|진로|꿈)(?:이|가|은|는|을|를)? (?:뭐였죠|뭐예요|기억해요|기억나|기억해)',clean(text)) else None
+  if key is None and re.fullmatch(r'(?:제가|내가)\s*(?:어떤|무슨)\s*일(?:을)?\s*(?:하고|하)(?:\s*)싶다고\s*했는지\s*기억(?:나|해|해요)',clean(text)):key='career_goal'
   if key is None:return None
  else:key='name' if kind=='player_name' else None
  f=state.final_story
@@ -84,9 +98,11 @@ def recall(state,text,memories):
 
 def known_memories(state,memories):
  result=[dict(subject='PLAYER',type=k,value=v,source_request_id=state.final_story.disclosure_sources[k]) for k,v in state.final_story.known_profile.items()]
+ for v in reversed(list(state.final_story.discussion.preferences.values())):
+  result.append(dict(subject='PLAYER',type=v.category,value=v.value,attitude=v.attitude,source_request_id=v.source_request_id))
  for m in memories:
   value=normalized_value(m)
-  if value is not None and m.fact_type!='player_name':result.append(dict(subject='PLAYER',type=m.fact_type,value=value,source_message_id=m.source_message_id))
+  if value is not None and m.fact_type!='player_name' and not any(item.get('value')==value for item in result):result.append(dict(subject='PLAYER',type=m.fact_type,value=value,source_message_id=m.source_message_id))
  return result
 
 
@@ -142,8 +158,8 @@ def _promise_recall(text, story, bundle, casual):
             return _unknown(casual)
         status = '서로 가기로 한 뒤 취소됐' if record.status == 'CANCELLED' and record.accepted else _PROMISE_LABELS[record.status]
         return f'{location.name}에 관한 마지막 기록은 {status}' + ('어.' if casual else '어요.')
-    if re.fullmatch(r'(?:우리가|우리|전에|가장 최근에|최근에)?\s*(?:실제로 |서로 |새로 )?(?:했던 |한 |정한 |잡은 |지킨 |취소한 |바꾼 |변경한 )?약속(?:이|은|을)?\s*(?:뭐였지|뭐였죠|뭐였어|뭐야|기억나|기억해요|기억해|있었어|있었죠)', text):
-        last = next(reversed(story.promises.values()), None)
+    if re.fullmatch(r'(?:우리가|우리|전에|가장 최근에|최근에)?\s*(?:실제로 |서로 |새로 )?(?:했던 |한 |정한 |잡은 |지킨 |취소한 |바꾼 |변경한 )?약속(?:이|은|을)?\s*(?:뭐였지|뭐였죠|뭐였어|뭐야|뭐가\s*있었지|뭐가\s*있었어|기억나|기억해요|기억해|있었어|있었죠)', text):
+        last = next((v for v in reversed(story.promises.values()) if '지킨' not in text or v.status=='FULFILLED'), None)
         if last:
             place = next((p for p in bundle.locations if p.location_id == last.target_id), None)
             if place:
@@ -153,9 +169,29 @@ def _promise_recall(text, story, bundle, casual):
 
 def story_recall(state, text, memories, bundle):
     """Answer recognized retrospective questions with a closed set of stored facts."""
+    from app.services.final_personal import preference_recall
+    direct = preference_recall(state,text)
+    if direct is not None:return direct
     direct = recall(state, text, memories)
     if direct is not None:
         return direct
+    discussion=state.final_story.discussion
+    if (discussion.offers or discussion.role_commitments or discussion.appointments) and safe_evidence(text) and re.search(r'[?？]$|기억해요[.!]?$|뭐였죠[.!]?$',text.strip()):
+        plan=state.final_story.project
+        if re.search(r'역할|누가.{0,8}(?:발표|조사)|(?:발표|자료\s*조사).{0,8}누가',text) and re.search(r'기억|누가|뭐|어떻게.{0,6}(?:나눴|정했)',text):
+            from app.services.final_project import role_reply
+            return role_reply(plan.confirmed.roles)+'를 맡기로 했어요.' if plan.confirmed.roles else '아직 서로 확정한 역할 기록은 없어요.'
+        if '주제' in text and re.search(r'기억|뭐였|뭐예|무엇|뭘로',text):
+            return '과제 주제는 ‘'+plan.confirmed.topic+'’이에요.' if plan.confirmed.topic else '아직 확정한 과제 주제 기록은 없어요.'
+        if re.search(r'회의|약속|만나',text) and re.search(r'몇\s*시|언제|어디|목적|기억',text) and re.search(r'기억|했죠|했지|했나요|였|지난|아까|정한|정했던|확정',text) and not re.search(r'좋을|좋아|괜찮|바꾸|변경|정할|제안',text):
+            appointments=[a for a in state.final_story.discussion.appointments if a.status=='CONFIRMED']
+            if len(appointments)==1:
+                a=appointments[0];place=next(p.name for p in bundle.locations if p.location_id==a.location_id)
+                from datetime import date,timedelta
+                day=date(2026,9,2)+timedelta(days=a.day)
+                clock=f'{a.minute//60:02}:{a.minute%60:02}' if a.minute is not None else {'morning':'오전','afternoon':'오후','evening':'저녁','night':'밤'}[a.time_band]
+                return f'{day.month}월 {day.day}일 {clock}, {place}에서 만나기로 했어요.'
+            return '지금 확인할 수 있는 확정 회의 약속은 없어요.'
     question = clean(text)
     # Leave current actions, including invitations or requests to share someone's
     # past, with the existing resolver. Generic past cues alone need a question.

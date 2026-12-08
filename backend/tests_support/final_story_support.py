@@ -15,6 +15,13 @@ def event_proposal(b,eid,outcome=None):
  if eid==m[16]:return '우리 함께할 미래와 결혼 계획에 합의하자.',proposal('AGREE_FUTURE','character_01')
  if eid==m[17]:return '나랑 결혼해 줄래?',proposal('PROPOSE','character_01')
  return example(rule.outcomes[outcome])+'.',proposal('EVENT' if rule.kind=='main' else 'SUB_EVENT',eid,outcome)
+
+def presentation_participation():
+ """An explicit normal turn, not a state fixture or synthetic completion."""
+ from app.schemas.final_discussion import DiscussionProposal,ActivityMeaning
+ text='조사 자료를 설명하면서 함께 발표를 시작해요.'
+ reply='좋아요. 같이 발표를 시작하고 자료를 설명해요.'
+ return text,proposal(reply=reply).model_copy(update={'discussion':DiscussionProposal(activity=ActivityMeaning(event_id='event_05_presentation',kind='PARTICIPATE',actor='shared',mode='CURRENT',evidence=text,character_evidence=reply))})
 class PlannedProvider:
  context=4096
  def __init__(self):self.expected=None;self.next=None;self.calls=[]
@@ -37,6 +44,11 @@ def fixture_state(index=0,*,sub=None):
  f.facts=dict(project_solution=True,personal_meeting=True,feelings_shared=True,job_known=index>=9,graduated=index>=12,conflict=False,future_agreed=index>=17,maintaining=index>=14,improved=False)
  rel=s.relationships['character_01'];rel.affection=100;rel.trust=100;rel.status='DATING' if index>=8 else 'FRIENDS';f.ever_dated=index>=8;f.dating_day=50 if f.ever_dated else None
  e=next(e for e in b.events if e.event_id==(sub or m[index]));s.scene.location_id=next(l for l in e.allowed_locations if f.chapter in b.final_policy.places[l].chapters);f.remote=s.scene.location_id=='loc_home'
+ if index==4 and sub is None:
+  # Unit branch fixtures represent a presentation already performed. Whole
+  # API plays below must obtain this evidence through a real participant turn.
+  from app.schemas.final_state import SceneProgress
+  f.progression[m[4]]=SceneProgress(introduced_source='unit_precondition',phase='PERFORMING',player_sources=['unit_precondition'],character_sources=['unit_precondition'])
  return s,b
 
 
@@ -97,8 +109,11 @@ class ApiPlay:
  def event(self,eid,outcome=None):
   rule=self.bundle.final_policy.events[eid];e=next(e for e in self.bundle.events if e.event_id==eid);chapter=self.snapshot()['chapter'];place=next(p for p in e.allowed_locations if chapter in self.bundle.final_policy.places[p].chapters);self.travel(place)
   if eid==main_ids(self.bundle)[3]:self.turn('자료를 함께 수정해서 문제를 해결하자.',proposal('SOCIAL','character_01',social='solve_problem_together'))
+  if eid==main_ids(self.bundle)[4]:self.perform_presentation()
   text,p=event_proposal(self.bundle,eid,outcome);after=self.turn(text,p);expected=outcome or rule.positive;assert after['story']['event_results'].get(eid)==expected,(eid,expected,after)
   return after
+ def perform_presentation(self):
+  text,p=presentation_participation();return self.turn(text,p)
  def ended(self,ending):
   state=self.get();snap=self.snapshot();log=self.messages();assert state['story']['ending_id']==ending and state['story']['active_event_id'] is None and not state['pending_actions']
   r=self.client.post('/api/sessions/'+self.sid+'/turns',headers=self.headers,json={'request_id':'after_ending','expected_state_version':state['state_version'],'message':'안녕하세요.'});assert r.status_code==409 and r.json()['detail']['code']=='SESSION_ENDED';self.wire.append({'kind':'error','body':r.json()});assert self.get()==state and self.snapshot()==snap and self.messages()==log

@@ -5,6 +5,7 @@ from typing import Annotated
 from app.schemas.game import GameState, StrictModel
 from app.schemas.director import DirectorProposal
 from app.schemas.final_policy import FACTS, ACTIONS
+from app.schemas.final_discussion import DiscussionProposal, DiscussionState
 
 Short = Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=100)]
 class PlayerProfile(StrictModel):
@@ -28,7 +29,47 @@ class SharedPromise(StrictModel):
     created_day: int = Field(ge=0)
     deadline: int = Field(ge=0)
 
+ProjectActor = Literal['player', 'character', 'shared']
+ProjectTask = Literal['research', 'presentation', 'design', 'writing']
+ProjectTopic = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=64)]
+
+
+class ProjectAgreement(StrictModel):
+    roles: dict[ProjectActor, ProjectTask] = Field(default_factory=dict)
+    topic: ProjectTopic | None = None
+    roles_source: str | None = None
+    topic_source: str | None = None
+
+
+class ProjectDiscussion(StrictModel):
+    proposed_roles: dict[ProjectActor, ProjectTask] = Field(default_factory=dict)
+    proposed_topic: ProjectTopic | None = None
+    roles_proposal_source: str | None = None
+    topic_proposal_source: str | None = None
+    confirmed: ProjectAgreement = Field(default_factory=ProjectAgreement)
+
+
+class SceneProgress(StrictModel):
+    phase: Literal['INTRODUCED','WORKING','READY','PERFORMING','COMPLETED'] = 'INTRODUCED'
+    introduced_source: str
+    player_sources: list[str] = Field(default_factory=list,max_length=16)
+    character_sources: list[str] = Field(default_factory=list,max_length=16)
+    work_evidence: list[str] = Field(default_factory=list,max_length=8)
+    awaiting: Literal['WORK','REVIEW','PARTICIPATE'] | None = None
+    deferred: bool = False
+    last_source: str | None = None
+    last_action: str | None = None
+    last_result: str | None = None
+    intent: Literal['PROCEED','PAUSE','FREE_CHAT'] = 'FREE_CHAT'
+    blocked_reason: str | None = None
+    progress_requests: int = Field(default=0,ge=0)
+    last_progress_turn: int = Field(default=0,ge=0)
+    last_observed_source: str | None = None
+
+
 class FinalRuntime(StrictModel):
+    # Presentation hint only. Replaced each turn, never a fact or Memory.
+    narration_mood: Literal['QUIET_PAUSE'] | None = None
     opening_reply: str = '아, 안녕하세요. 혹시 이번 교양 수업 3조 맞으세요? 저는 한서윤이에요. 같이 앉으실래요?'
     profile: PlayerProfile | None = None
     known_profile: dict[str,str] = Field(default_factory=dict)
@@ -59,6 +100,9 @@ class FinalRuntime(StrictModel):
     last_scene_version: int = Field(default=0,ge=0)
     remote: bool = False
     interrupted_event: str | None = None
+    project: ProjectDiscussion = Field(default_factory=ProjectDiscussion)
+    discussion: DiscussionState = Field(default_factory=DiscussionState)
+    progression: dict[str,SceneProgress] = Field(default_factory=dict)
     @model_validator(mode='after')
     def references(self):
         if not set(self.facts)<=FACTS: raise ValueError('unknown runtime fact')
@@ -87,9 +131,14 @@ class FinalAction(StrictModel):
         return self
 
 class FinalProposal(DirectorProposal):
+    narration_mood: Literal['QUIET_PAUSE'] | None = None
+    # Internal final-story extension only; legacy StoryAIResponse and wire DTOs
+    # keep their existing enums. Older CHAT/DECLINE/OTHER proposals still parse.
+    player_intent: Literal['CHAT','ASK','INVITE','ACCEPT','DECLINE','MOVE','CONFESS','BREAKUP','PROPOSE','SHARE_FEELINGS','RESOLVE_CONFLICT','AGREE_FUTURE','CANCEL_FUTURE','MEMORY','OTHER']
     action: FinalAction
     social_kind: str | None = Field(default=None,max_length=64)
     evidence_id: str | None = Field(default=None,max_length=64)
+    discussion: DiscussionProposal | None = None
 
 class ProfileUpdate(StrictModel):
     request_id: str = Field(min_length=1,max_length=64,pattern=r'^[A-Za-z0-9_-]+$')

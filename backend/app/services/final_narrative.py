@@ -2,11 +2,28 @@ import re
 from app.services.action_resolver import clean
 from app.services.final_language import safe_evidence
 MEANINGS={
-'event_01_first_meeting':r'(?:안녕|반가워|처음 뵙|같은 조|같은 팀).*(?:하세요|워요|네요|이에요|예요|입니다|맞죠|맞나요|뵙겠습니다)',
-'event_02_team_agreement':r'(?:우리|같이|함께|제가|내가|역할|담당).*(?:팀|프로젝트|과제|자료|발표|역할).*(?:하자|해요|할게|맡|나누|분담|진행)',
-'event_03_first_project':r'(?:자료|과제|프로젝트|역할).*(?:조사|준비|정리|분담|모아).*(?:했|완료|함께|같이|하자|해요)',
-'event_04_project_crisis':r'(?:자료|과제|발표|프로젝트).*(?:함께|같이).*(?:수정|고치|보완|해결).*(?:했|끝|완료)',
-'event_05_presentation':r'(?:우리|함께|같이|팀).*(?:발표).*(?:마쳤|끝냈|완료했|잘했|수고했)',
+'event_01_first_meeting':(
+    r'(?:(?:아|어|저기)[,\s]+)?'
+    r'(?:안녕(?:하세요|하십니까)|(?:만나서\s*)?반가워요|반갑습니다|처음\s*뵙(?:네요|겠습니다)'
+    r'|(?:같은 조|같은 팀).{0,28}(?:맞죠|맞나요|인가요))'
+),
+'event_02_team_agreement':(
+    r'(?=.*(?:역할|담당|자료|조사|디자인|발표))'
+    r'(?=.*(?:맡을게|맡겠습니다|담당할게|담당하겠습니다|나눠서\s*(?:준비|진행)|나누고\s*(?:준비|진행)|분담해요|분담하자))'
+    r'(?:(?:그럼|그러면|네)[,\s]+)?(?:우리|제가|저는|내가|나는|역할|자료|조사|디자인|발표|서윤).+'
+),
+'event_03_first_project':(
+    r'(?=.*(?:자료|과제|프로젝트|주제|방향))'
+    r'(?=.*(?:정하|정했|잡아|잡았|조사|준비|정리|모아|모았|이걸로|그걸로))'
+    r'.+(?:했어요|했어|했네요|했죠|완료|해요|하자|해 봐요|해봐요|잡아요|갑시다|가요|좋겠어요|정해요|모았어요|잡았어요)'
+),
+'event_04_project_crisis':(
+    r'(?=.*(?:자료|디자인|발표|과제|프로젝트))'
+    r'(?=.*(?:수정|고쳐|고쳤|고친|보완|해결|다시 만든))'
+    r'(?=.*(?:함께|같이|수정한|고친|보완한|수정했|고쳤|보완했))'
+    r'.*(?:발표.{0,14}(?:준비|진행|써요|쓰자|사용)|완료했|끝냈|다 고쳤|수정했|고쳤|보완했|해결했).*'
+),
+'event_05_presentation':r'.*발표.{0,12}(?:마쳤|끝났|끝냈|완료했|잘했|무사히\s*마무리|무사히\s*끝|수고했).*',
 'event_06_personal_meeting':r'(?:오늘|같이|함께|둘이).*(?:만나|만남|시간|데이트).*(?:즐거웠|좋았|보냈|즐기|이야기)',
 'event_07_feelings':r'(?:서로|우리|제|내|너).*(?:마음|감정).*(?:이야기|얘기|솔직|나누|알게)',
 'event_09_job_offer':r'(?:취업|합격|회사|진로).*(?:소식|얘기|이야기|축하|들려|듣고)',
@@ -51,9 +68,15 @@ def branch_evidence(eid,outcome,text):
 
 def outcome_evidence(eid,outcome,text,rule):
  if branch_evidence(eid,outcome,text):return True
- if not safe_evidence(text) or re.search(r'않|안 |못 |싫|다면|라면|(?:할까|될까)[?？]?$',text):return False
+ speech=clean(text)
+ if not safe_evidence(text) or re.search(r'않|(?<![가-힣])(?:안|못)\s|싫|다면|라면|(?:했|하)다고|(?:할까|될까)(?:요)?$',speech):return False
+ if eid in {'event_02_team_agreement','event_03_first_project','event_04_project_crisis','event_05_presentation'} and re.search(r'[?？]',text):
+  # A complete affirmative sentence provides its own evidence. A question
+  # in the same message cannot establish an additional action or agreement.
+  statements=[part for part in re.findall(r'[^.!?。？！]+[.!。！]',text) if part.strip()]
+  return any(outcome_evidence(eid,outcome,part,rule) for part in statements)
  if eid=='event_14_after_graduation' and outcome=='parted':return re.fullmatch(r'(?:졸업|앞으로|우리).*(?:각자|서로).*(?:길|진로|미래).*(?:응원|선택|걸어|가자).*',clean(text)) is not None
  if outcome==rule.positive and eid in SUB_MEANINGS:return re.fullmatch(SUB_MEANINGS[eid]+r'.*',clean(text)) is not None
  # Only the canonical positive outcome may use the broader paraphrase. Branches
  # with rejection/negative decisions still require their own original evidence.
- return outcome==rule.positive and eid in MEANINGS and re.fullmatch(r'(?:(?:우리|함께|같이|제가|내가)\s*)?'+MEANINGS[eid]+r'.*',clean(text)) is not None
+ return outcome==rule.positive and eid in MEANINGS and re.fullmatch(r'(?:(?:우리|함께|같이|제가|내가)\s*)?'+MEANINGS[eid]+r'.*',speech) is not None

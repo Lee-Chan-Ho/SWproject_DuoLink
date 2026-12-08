@@ -7,10 +7,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.errors import install_error_handlers
 from app.api.health import router as health_router
 from app.api.sessions import router as sessions_router
-from app.config import get_cors_origins, get_database_path, get_scenario_path, get_story_mode, get_ollama_settings
+from app.config import get_cors_origins, get_database_path, get_scenario_path, get_story_mode
 from app.database.store import GameStore
 from app.services.scenario_loader import ScenarioRegistry
-from app.services.ollama_provider import OllamaProvider
+from app.services.openai_provider import create_story_provider
 from app.services.story_turn import StoryTurnProcessor
 from app.services.mock_turn import MockTurnProcessor
 from app.services.director_turn import DirectorTurnProcessor
@@ -26,13 +26,17 @@ def create_app(database_path: str | Path | None = None, scenario_path: str | Pat
     async def lifespan(app: FastAPI):
         app.state.scenarios = ScenarioRegistry(Path(scenario_path) if scenario_path is not None else get_scenario_path())
         app.state.game_store = GameStore(database_path if database_path is not None else get_database_path())
+        from app.services.final_suggestions import SuggestionService
+        app.state.final_suggestions=SuggestionService()
         mode = story_mode if story_mode is not None else get_story_mode()
         if mode not in {'mock', 'ollama', 'director'}:
             raise ValueError('invalid story mode')
         processor = DirectorTurnProcessor if mode == 'director' else StoryTurnProcessor
-        app.state.story_processor = (processor(provider if provider is not None else OllamaProvider(**get_ollama_settings()))
+        app.state.story_processor = (processor(provider if provider is not None else create_story_provider())
                                      if mode != 'mock' else MockTurnProcessor())
-        yield
+        try:yield
+        finally:
+            if hasattr(app.state,'final_suggestions'):delattr(app.state,'final_suggestions')
 
     app = FastAPI(title='DuoLink Backend', version='0.1.0', lifespan=lifespan,
                   description='Stage 8: versioned scenarios, local Story AI, opt-in Game Director and dialogue quality.')
@@ -57,4 +61,15 @@ def create_app(database_path: str | Path | None = None, scenario_path: str | Pat
     if enable_final_api:
         from app.api.final_sessions import router as final_router
         app.include_router(final_router,prefix='/api')
+        import os
+        recommendations=os.getenv('DUOLINK_SUGGESTIONS','0')
+        if recommendations not in {'0','1'}:raise ValueError('DUOLINK_SUGGESTIONS must be 0 or 1')
+        if recommendations=='1':
+            from app.api.final_sessions import suggestion_router
+            app.include_router(suggestion_router,prefix='/api')
+        narration=os.getenv('DUOLINK_NARRATION','0')
+        if narration not in {'0','1'}:raise ValueError('DUOLINK_NARRATION must be 0 or 1')
+        if narration=='1':
+            from app.api.final_sessions import narration_router
+            app.include_router(narration_router,prefix='/api')
     return app

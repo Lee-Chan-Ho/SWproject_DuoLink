@@ -42,8 +42,13 @@ export class BackendGameApi implements GameApi {
     catch { throw new GameApiError('INVALID_RESPONSE', '응답 형식을 확인하지 못했습니다.', false, response.status); }
     if (!response.ok) {
       const error = this.parse(backendErrorSchema, value).detail;
-      // Do not expose server diagnostic text or validation input to UI/logs.
-      throw new GameApiError(error.code, '게임 요청을 완료하지 못했습니다.', retryable.has(error.code), response.status);
+      // Only this fixed public safety notice is allowlisted. Never echo arbitrary
+      // diagnostic text, validation input, headers or provider errors.
+      const reported = '다른 사람에게 들은 말 때문에 속상한 상황이군요. 안전성 검사로 원문을 저장하지 않았습니다. 그 표현을 반복하지 않고 상황과 기분만 이야기해 주세요.';
+      const message = error.code === 'CONTENT_REJECTED'
+        ? error.message === reported ? reported : '안전한 대화 범위에서 내용을 수정해 다시 보내 주세요.'
+        : '게임 요청을 완료하지 못했습니다.';
+      throw new GameApiError(error.code, message, retryable.has(error.code), response.status);
     }
     return value;
   }

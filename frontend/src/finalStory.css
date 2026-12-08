@@ -3,3 +3,21 @@
 .final-game .backend-location h1{color:#f0ebe6}.final-game .backend-location p{color:#d6cfc8}.final-game .speaker{min-width:88px;white-space:nowrap}.final-game .message{align-items:baseline}
 
 .final-game .backend-stage>.final-profile{position:fixed;z-index:100;top:50%;left:50%;transform:translate(-50%,-50%);width:min(540px,calc(100vw - 48px));max-height:calc(100dvh - 40px);overflow:auto;box-shadow:0 0 0 100vmax #0009;margin:0}
+
+.final-chat-form {display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:end;}
+.final-chat-form>.final-chat-label {grid-column:2;grid-row:2;}
+.final-chat-form>.primary-button {grid-column:3;grid-row:2;}
+.final-suggestions {display:contents;}
+.final-suggestions>button {grid-column:1;grid-row:2;min-height:40px;font-size:24px;}
+.final-suggestion-panel {grid-column:1/-1;grid-row:1;max-height:16rem;overflow:auto;padding:1rem;border:1px solid #5a535b;background:#25232a;border-radius:1rem;color:#f0ebe6;}
+.final-suggestion-panel ul {list-style:none;padding:0;display:grid;gap:.5rem;}
+.final-suggestion-panel li button {text-align:left;width:100%;white-space:normal;}
+@media(max-width:600px){.final-chat-form {grid-template-columns:36px minmax(0,1fr);}.final-chat-form>.primary-button {grid-column:2;grid-row:3;}}
+.story-narration { text-align:center; color:var(--text-muted,#68717e); font-size:.92rem; font-style:italic; line-height:1.85; padding:1rem 1.5rem; margin:.6rem auto; max-width:48rem; }
+/* Final-story text and narration can grow beyond the original artwork overlay.
+   Keep the existing theme, but let these two B-owned panels occupy real space. */
+.final-game .backend-stage {height:auto;min-height:calc(100dvh - 119px);display:flex;flex-direction:column;gap:1.5rem;padding:4rem clamp(1.5rem,6vw,6rem) 2rem;}
+.final-game .backend-location {position:relative;top:auto;left:auto;right:auto;}
+.final-game .conversation {position:relative;bottom:auto;left:auto;transform:none;width:min(1000px,100%);box-sizing:border-box;margin:auto auto 0;}
+.final-game .story-narration {color:#aab1bd;padding:.65rem 1rem;}
+.final-game .story-narration p {margin:0;}

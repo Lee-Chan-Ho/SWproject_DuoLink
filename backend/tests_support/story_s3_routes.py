@@ -34,6 +34,9 @@ class StoryRoute:
  def event(self,index,outcome,texts):
   eid=main_ids(self.b)[index];e=next(e for e in self.b.events if e.event_id==eid);chapter=self.snapshot()['chapter'];allowed=[l for l in e.allowed_locations if chapter in self.b.final_policy.places[l].chapters]
   if self.state()['scene']['location_id'] not in allowed:self.go(allowed[0])
+  if index==4:
+   self.flow.perform_presentation()
+   self.steps.append(dict(label='actual_presentation_participation',input=self.flow.trace[-1]['input'],followup=0,state_version=self.state()['state_version']))
   self.step(eid,texts,proposal('EVENT',eid,outcome),lambda:self.state()['story']['event_results'].get(eid)==outcome)
  def sub(self,eid,texts):
   e=next(e for e in self.b.events if e.event_id==eid);chapter=self.snapshot()['chapter'];allowed=[l for l in e.allowed_locations if chapter in self.b.final_policy.places[l].chapters]

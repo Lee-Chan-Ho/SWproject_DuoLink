@@ -82,6 +82,15 @@ CREATE TABLE IF NOT EXISTS memory_facts (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_memory_session_character ON memory_facts(session_id, character_id, memory_id);
+CREATE TABLE IF NOT EXISTS story_narrations (
+    session_id TEXT NOT NULL REFERENCES game_sessions(session_id),
+    turn_id TEXT NOT NULL,
+    ordering INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    PRIMARY KEY(session_id,ordering),
+    FOREIGN KEY(session_id,turn_id) REFERENCES turn_requests(session_id,request_id)
+        DEFERRABLE INITIALLY DEFERRED
+);
 '''
 
 
@@ -172,8 +181,10 @@ class GameStore:
                 raise SessionEnded()
             return state
 
-    def story_context(self, session_id: str, token: str, state: GameState):
+    def story_context(self, session_id: str, token: str, state: GameState, *, history_messages: int = 12):
         """Read a consistent snapshot, scoped to the active character and session."""
+        if type(history_messages) is not int or not 2<=history_messages<=30:
+            raise ValueError('history message budget outside 2..30')
         with self.connection() as db:
             db.execute('BEGIN')
             row = self._authorized(db, session_id, token)
@@ -184,7 +195,7 @@ class GameStore:
                 FROM chat_messages m WHERE m.session_id=? AND EXISTS (
                     SELECT 1 FROM chat_messages c WHERE c.session_id=m.session_id AND c.turn_id=m.turn_id
                     AND c.speaker='CHARACTER' AND c.character_id=?)
-                ORDER BY m.message_id DESC LIMIT 12''', (session_id, character_id)).fetchall()
+                ORDER BY m.message_id DESC LIMIT ?''', (session_id, character_id, history_messages)).fetchall()
             facts = db.execute('''SELECT f.fact_type,f.content,f.source_message_id FROM memory_facts f
                 JOIN chat_messages m ON m.message_id=f.source_message_id AND m.session_id=f.session_id
                 WHERE f.session_id=? AND f.character_id=? AND m.speaker='PLAYER'
@@ -202,7 +213,7 @@ class GameStore:
 
     def commit_turn(self, session_id: str, token: str, request: TurnRequest,
                     approved_state: GameState, reply: ChatMessage,
-                    memories: list[MemoryFact] | None = None) -> TurnResult:
+                    memories: list[MemoryFact] | None = None, *, narration_bundle=None) -> TurnResult:
         """Commit only Director-approved state and messages; no rules are inferred here."""
         with self.write() as db:
             row = self._authorized(db, session_id, token)
@@ -232,6 +243,18 @@ class GameStore:
                 messages.append(StoredMessage(**message.model_dump(), message_id=cursor.lastrowid,
                                               turn_id=request.request_id, created_at=now))
             if state.world_id=='duolink_final':
+                from app.services.final_narration import transition_cues
+                # Joint work is executed after the selected NPC acceptance.
+                # Reuse that natural first reply; do not call a second model
+                # merely to change its present intention into a past tense.
+                executed_work=(not old.final_story.facts.get('project_solution') and state.final_story.facts.get('project_solution'))
+                finished_scene=any(status=='COMPLETED' and old.story.event_status.get(eid)!='COMPLETED' for eid,status in state.story.event_status.items())
+                relationship_changed=old.relationships[old.scene.character_id].status!=state.relationships[state.scene.character_id].status
+                cut_after_reply=executed_work or finished_scene or relationship_changed or old.final_story.day!=state.final_story.day or old.final_story.chapter!=state.final_story.chapter or bool(state.story.ending_id)
+                narration_anchor=messages[1 if cut_after_reply else 0].message_id
+                for i,content in enumerate(transition_cues(old,state,narration_bundle),1):
+                    db.execute('INSERT INTO story_narrations VALUES (?,?,?,?)',
+                        (session_id,request.request_id,narration_anchor*100+i,content))
                 for key,source in state.final_story.disclosure_sources.items():
                     if source==request.request_id:state.final_story.disclosure_message_ids[key]=messages[0].message_id
             for candidate in memories or []:

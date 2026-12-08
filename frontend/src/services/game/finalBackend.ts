@@ -2,13 +2,24 @@ import { z } from 'zod';
 import { BackendGameApi } from './backend';
 import { finalSnapshotSchema,playerProfileSchema,profileResultSchema,type PlayerProfile } from '../../types/finalGame';
 import { GameApiError } from './api';
+import {timelinePageSchema} from '../../types/finalTimeline';
 const profileRequestSchema = z.strictObject({
  request_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
  expected_state_version: z.number().int().nonnegative(),
  profile: playerProfileSchema,
 });
 
+export const suggestionSchema=z.strictObject({
+ state_version:z.number().int().nonnegative(),
+ lines:z.array(z.string().trim().min(2).max(120)).length(3).refine(lines=>new Set(lines).size===3),
+});
 export class FinalBackendApi extends BackendGameApi {
+ async suggestions(id:string,version:number,requestId:string,refresh=false) {
+  const result=this.parse(suggestionSchema,await this.request(`/sessions/${id}/suggestions`,'POST',
+   {request_id:requestId,expected_state_version:version,refresh},id));
+  if(result.state_version!==version)throw new GameApiError('STATE_CONFLICT','추천 생성 중 상태가 바뀌었습니다.',true);
+  return result.lines;
+ }
  async createFinal(profile:PlayerProfile) {
   const created=await this.createSession('duolink_final',crypto.randomUUID(),playerProfileSchema.parse(profile));
   this.selectSession(created.session_id);return this.finalView(created.session_id);
@@ -18,11 +29,21 @@ export class FinalBackendApi extends BackendGameApi {
    const before=await this.state(id),final=this.parse(finalSnapshotSchema,await this.request(`/sessions/${id}/final`,'GET',undefined,id)),page=await this.page(id),after=await this.state(id);
    if(before.state_version!==after.state_version||final.state_version!==after.state_version)continue;
    if(JSON.stringify(before)!==JSON.stringify(after)||final.session_id!==id||final.scene_mapping.state_version!==after.state_version||final.scene_mapping.location_id!==after.scene.location_id)throw new GameApiError('CONTRACT_MISMATCH','상태를 확인하지 못했어요.',false);
+   if(import.meta.env.VITE_STORY_NARRATION==='1') {
+    const timeline=await this.timeline(id);
+    if(timeline.state_version!==after.state_version)continue;
+    return {state:after,final,page,timeline};
+   }
    return {state:after,final,page};
   }
   throw new GameApiError('CONCURRENT_STATE_READ','상태가 변경 중입니다. 다시 확인해 주세요.',true);
  }
  async rawPage(id:string,before?:string){return this.page(id,before);}
+ async timeline(id:string,before?:number){
+  const value=this.parse(timelinePageSchema,await this.request(`/sessions/${id}/timeline${before===undefined?'':`?before=${before}`}`,'GET',undefined,id));
+  if(value.session_id!==id)throw new GameApiError('CONTRACT_MISMATCH','기록을 확인하지 못했어요.',false);
+  return value;
+ }
  private profileKey(id: string) { return 'duolink.final-profile.pending.' + id; }
 
  pendingProfile(id: string) {

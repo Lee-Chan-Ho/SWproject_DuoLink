@@ -89,6 +89,33 @@ class FinalDirector:
         rel=s.relationships[s.scene.character_id];p=bundle.final_policy;m=main_ids(bundle);char=s.scene.character_id
         if s.story.ending_id:return s,'이미 이야기가 끝났어요.'
         action=resolve_final(state,bundle,request.message,proposal,history);kind=action['type'];target=action['target']
+        from app.services.final_project import PREP_EVENT, TEAM_EVENT, project_input, update_project
+        from app.services.final_resolver import matches
+        project_change = set()
+        if kind in {'NONE', 'EVENT'} and action['reason'] != 'untrusted_context':
+            evidence = project_input(state, request.message, history)
+            if proposal.discussion:
+                from app.services.final_discussion import apply_player
+                project_change,discussion_notes=apply_player(s,bundle,proposal.discussion,request.message,request.request_id,proposal.character_reaction,history)
+            else:
+                project_change = update_project(s, evidence, proposal, request.request_id)
+            for event_id, field in ((TEAM_EVENT, 'roles'), (PREP_EVENT, 'topic')):
+                if state.story.active_event_id != event_id:
+                    continue
+                event = next(event for event in bundle.events if event.event_id == event_id)
+                if field in project_change and state.scene.location_id in event.allowed_locations:
+                    kind, target = 'EVENT', event_id
+                    action = dict(type=kind, target=target, outcome=p.events[event_id].positive, reason='confirmed_project_agreement')
+                elif kind == 'EVENT' and target == event_id and (
+                    evidence.roles or evidence.topic or evidence.accept
+                ) and not matches(
+                    request.message, p.events[event_id].outcomes[action['outcome']].patterns
+                ) and field not in project_change and not (
+                    f.project.confirmed.roles if field == 'roles' else f.project.confirmed.topic
+                ):
+                    kind = 'NONE'
+                    action = dict(type=kind, target=None, reason='project_agreement_pending')
+                    target = None
         approved=False;reason=action['reason'];reply=proposal.reply if safe_korean(proposal.reply) and safe_dialogue(proposal.reply) else '조금 더 이야기해 볼까요?'
         places={l.location_id:l for l in bundle.locations};pending=next((x for x in s.pending_actions if x.action_type=='MOVE'),None)
         reachable=target in places and target in places[s.scene.location_id].neighbors and f.chapter in p.places[target].chapters and p.places[target].mode=='together'
@@ -103,7 +130,19 @@ class FinalDirector:
             refuse('relationship_event_wrong_location');kind='NONE'
         if kind=='NONE':pass
         elif kind in {'INVITE','OFFER'}:
-            if not reachable or pending:refuse('invalid_destination_or_existing_pending')
+            if pending and kind=='INVITE' and reachable and mutual():
+                from app.services.final_movement import agreement
+                if pending.target_id==target and agreement(s,pending):
+                    pending.status='ACCEPTED';f.promises[pending.action_id].status='ACCEPTED';f.promises[pending.action_id].accepted=True
+                    approved=True;reply=places[target].name+'에 같이 가요.'
+                else:
+                    old=f.promises.get(pending.action_id)
+                    expired=bool(old and old.target_id==pending.target_id and old.status in {'PROPOSED','ACCEPTED','EXPIRED'} and (old.deadline<f.day or old.status=='EXPIRED'))
+                    replaced=bool(old and old.target_id==pending.target_id and old.status in {'PROPOSED','ACCEPTED','EXPIRED'} and pending.target_id!=target and action.get('replace_pending'))
+                    if expired and pending.target_id==target or replaced:
+                        old.status='EXPIRED' if expired else 'CANCELLED';s.pending_actions.remove(pending);pending=None
+            if approved:pass
+            elif not reachable or pending:refuse('invalid_destination_or_existing_pending')
             elif kind=='INVITE' and not mutual():
                 f.refusals[request.request_id]='INVITE';refuse('character_not_accepting')
             else:
@@ -112,7 +151,9 @@ class FinalDirector:
                 f.promises[request.request_id]=SharedPromise(target_id=target,status=status,accepted=status=='ACCEPTED',created_day=f.day,deadline=f.day+1)
                 reply=places[target].name+('에 같이 가요.' if kind=='INVITE' else '에 같이 갈까요?');approved=True
         elif kind=='ACCEPT':
-            if pending and pending.status=='PROPOSED' and pending.target_id==target and reachable:
+            from app.services.final_movement import agreement
+            if proposal.character_reaction in {'DECLINE','UNDECIDED'}:refuse('character_not_accepting')
+            elif pending and pending.status=='PROPOSED' and pending.target_id==target and reachable and agreement(s,pending):
                 pending.status='ACCEPTED';f.promises[pending.action_id].status='ACCEPTED';f.promises[pending.action_id].accepted=True;approved=True;reply=places[target].name+'에 같이 가요.'
             else:refuse('no_matching_character_offer')
         elif kind=='DECLINE':
@@ -121,6 +162,11 @@ class FinalDirector:
             else:refuse('no_matching_pending')
         elif kind=='MOVE':
             record=f.promises.get(pending.action_id) if pending else None
+            from app.services.final_movement import delivered_offer
+            if (action.get('accept_current_offer') and reachable and pending and pending.target_id==target
+                and pending.status=='PROPOSED' and record and record.status=='PROPOSED' and record.target_id==target
+                and not record.accepted and record.deadline>=f.day and mutual() and delivered_offer(s,pending)):
+                pending.status='ACCEPTED';record.status='ACCEPTED';record.accepted=True
             if not (reachable and pending and pending.status=='ACCEPTED' and pending.target_id==target and record and record.status=='ACCEPTED' and record.accepted and record.deadline>=f.day):refuse('missing_valid_movement_agreement')
             elif proposal.character_reaction in {'DECLINE','UNDECIDED'}:refuse('character_not_accepting')
             else:
@@ -166,13 +212,18 @@ class FinalDirector:
                 approved=True
         elif kind in {'EVENT','SUB_EVENT'}:
             eid=target;rule=p.events[eid];e=next(x for x in bundle.events if x.event_id==eid);outcome=action['outcome'];o=rule.outcomes[outcome]
-            enabled=(f.chapter in rule.chapters and s.scene.location_id in e.allowed_locations and s.story.event_status[eid]!='COMPLETED' and all(x in complete_ids(s) for x in rule.required_events) and rel.trust>=rule.min_trust and (not rule.remote or f.remote))
+            enabled=(f.chapter in rule.chapters and s.scene.location_id in e.allowed_locations and s.story.event_status[eid]!='COMPLETED' and all(x in complete_ids(s) for x in rule.required_events) and rel.trust>=rule.min_trust and (f.remote if rule.remote else not f.remote))
             if kind=='EVENT':enabled=enabled and s.story.active_event_id==eid
+            if eid==m[4]:
+                performance=f.progression.get(eid)
+                enabled=enabled and bool(performance and performance.phase=='PERFORMING' and performance.player_sources and performance.character_sources)
             enabled=enabled and meets(o)
             if eid in m[14:]:enabled=enabled and rel.status=='DATING'
             # Relationship events never accept model-selected success in place of consent actions.
             if (eid==m[7] and outcome in {'accepted','declined'}) or eid in {m[16],m[17]} or outcome=='breakup':enabled=False
             if eid==m[10] and outcome=='friend_support' and rel.status=='DATING':enabled=False
+            if eid==m[10] and outcome=='mutual_agreement' and f.faults:
+                enabled=enabled and all(x in f.apologized for x in f.faults) and f.facts.get('improved',False)
             if eid==m[13] and outcome=='parted' and f.ever_dated:enabled=False
             if not enabled:refuse('event_conditions_not_met')
             elif finish_event(s,bundle,eid,outcome):
@@ -182,11 +233,15 @@ class FinalDirector:
             if 3<=f.chapter<=5 and f.facts.get('personal_meeting') and rel.trust>=60 and mutual():
                 if not f.facts.get('feelings_shared'):f.progress_epoch+=1
                 f.facts['feelings_shared']=True;approved=True;reply='서로의 마음을 솔직하게 이야기해요.'
+                if s.story.active_event_id==m[6] and meets(p.events[m[6]].outcomes[p.events[m[6]].positive]):
+                    finish_event(s,bundle,m[6],p.events[m[6]].positive)
             else:refuse('feelings_not_mutually_shared')
         elif kind=='RESOLVE_CONFLICT':
             repaired=not f.faults or all(x in f.apologized for x in f.faults)
             if f.facts.get('conflict') and repaired and f.facts.get('improved') and mutual():
                 f.facts['conflict']=False;f.progress_epoch+=1;approved=True;reply='서로 합의한 방법으로 다시 노력해요.'
+                if s.story.active_event_id==m[10] and meets(p.events[m[10]].outcomes[p.events[m[10]].positive]):
+                    finish_event(s,bundle,m[10],p.events[m[10]].positive)
             else:refuse('conflict_not_resolved_by_actions')
         elif kind=='CONFESS':
             eligible=(3<=f.chapter<=5 and rel.status=='FRIENDS' and min(rel.affection,rel.trust)>=p.dating_threshold and m[6] in complete_ids(s) and f.facts.get('personal_meeting') and f.facts.get('feelings_shared') and not f.facts.get('conflict') and meets(p.events[m[7]].outcomes['accepted']))
@@ -237,12 +292,65 @@ class FinalDirector:
         else:refuse('unsupported_final_action')
         from app.services.final_memory import record_disclosures
         record_disclosures(s,request)
+        from app.services.final_personal import apply_facts
+        apply_facts(s,request,proposal.discussion)
+        if kind=='MOVE' and approved:
+            appointment=next((a for a in f.discussion.appointments if a.appointment_id==f.discussion.active_appointment_id),None)
+            if appointment and appointment.status=='CONFIRMED' and appointment.day==f.day and appointment.location_id==s.scene.location_id:
+                f.discussion.scene_phase='AT_MEETING'
+        if kind in {'ACCEPT','DECLINE','MOVE'} and approved:
+            for offer in f.discussion.offers:
+                if offer.kind=='movement' and offer.location_id==target and offer.status=='PROPOSED':
+                    offer.status='CANCELLED' if kind=='DECLINE' else 'ACCEPTED'
+        if proposal.discussion and proposal.discussion.scene:
+            from app.services.final_discussion import advance_to_meeting
+            scene_reason=advance_to_meeting(s,bundle,proposal.discussion.scene,request.message)
+        else:scene_reason=None
         promote(s,bundle);activate_next(s,bundle)
+        from app.services.final_progression import sync
+        sync(s,request,bundle,prior=state)
+        if approved and kind=='EVENT' and target=='event_03_first_project':
+            from app.schemas.final_state import SceneProgress
+            record=f.progression.setdefault(target,SceneProgress(introduced_source=request.request_id))
+            record.phase='COMPLETED'
+            if request.request_id not in record.player_sources:
+                record.player_sources=(record.player_sources+[request.request_id])[-16:]
+                record.work_evidence=(record.work_evidence+[request.message[:300]])[-8:]
         if approved:
             if not s.story.ending_id:s.scene.emotion=proposal.emotion
             else:s.scene.emotion='sad' if s.story.ending_id=='BAD' else 'happy' if s.story.ending_id=='HAPPY' else 'neutral'
             s.scene.revision+=1
-        detail=dict(request_id=request.request_id,raw_action=proposal.action.type,action=kind,target_id=target,approved=approved,reason=reason,chapter=f.chapter,day=f.day)
+        detail=dict(request_id=request.request_id,raw_action=proposal.action.type,action=kind,target_id=target,approved=approved,reason=reason,chapter=f.chapter,day=f.day,project_confirmed=sorted(project_change))
+        if proposal.discussion:
+            detail['discussion_notes']=locals().get('discussion_notes',[])
+            detail['scene_progress']=scene_reason
         if diagnostics is not None:diagnostics.update(detail)
         logger.debug('final director decision %s',detail)
         return FinalGameState.model_validate(s.model_dump()),reply
+
+
+def finalize_character_offers(state,bundle,semantic,reply,request,*,repair=False,allow_commit=True,anchor_day=None,origin=None,proposal=None,history=()):
+    """Trial finalization, called only for the reply actually selected for display."""
+    from app.services.final_discussion import register_offers
+    trial=state.model_copy(deep=True)
+    changes=register_offers(trial,bundle,semantic,reply,request.request_id,repair=repair,allow_commit=allow_commit,anchor_day=anchor_day,player_text=request.message)
+    if not repair and allow_commit:
+        from app.services.final_discussion import commit_delivered_role
+        changes|=commit_delivered_role(trial,reply,request.request_id,semantic,request.message)
+    if not repair:
+        for eid,field in [('event_02_team_agreement','roles'),('event_03_first_project','topic')]:
+            if field not in changes or trial.story.active_event_id!=eid:continue
+            event=next(e for e in bundle.events if e.event_id==eid)
+            if trial.scene.location_id not in event.allowed_locations:continue
+            rule=bundle.final_policy.events[eid]
+            outcome=rule.outcomes[rule.positive]
+            rel=trial.relationships[trial.scene.character_id]
+            if not (trial.final_story.chapter in rule.chapters and all(e in complete_ids(trial) for e in [*rule.required_events,*event.prerequisites]) and rel.trust>=rule.min_trust and all(trial.final_story.facts.get(k,False) for k in outcome.require) and (not rule.remote or trial.final_story.remote) and (not outcome.statuses or rel.status in outcome.statuses) and (not outcome.reaction_accept or allow_commit)):
+                continue
+            if finish_event(trial,bundle,eid,rule.positive):
+                promote(trial,bundle);activate_next(trial,bundle);trial.scene.revision+=1
+    from app.services.final_progression import sync,selected_activity
+    sync(trial,request,bundle,prior=origin)
+    if not repair and origin is not None and proposal is not None:
+        trial=selected_activity(trial,origin,bundle,request,proposal,reply,history)
+    return FinalGameState.model_validate(trial.model_dump())

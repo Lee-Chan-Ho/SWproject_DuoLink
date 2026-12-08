@@ -1,6 +1,8 @@
 # 듀오링크 (DuoLink)
 
-듀오링크는 PC 웹에서 플레이하는 AI 인터랙티브 연애 시뮬레이션입니다. **우리의 마지막 학기**에서 플레이어는 한서윤과 자유롭게 대화하며 팀 프로젝트, 진로 고민, 졸업을 함께 겪습니다. Ollama로 생성한 한국어 대화와 사전에 설계한 이야기가 한 게임에서 이어집니다.
+> `backend`의 역할 B 개발은 **R6-HOTFIX4에서 종료·동결 승인**됐습니다. 기술 검증과 실제 사용자117턴 HAPPY 도달·저장은 PASS지만 자유 플레이·전체 제품은 PARTIAL, 최종 사용자 품질·출시 승인은 PENDING입니다. A/B 통합 준비 단계이며 최종 출시와 구분합니다. [현재 상태](docs/PROJECT_STATUS.md)를 확인하세요.
+
+듀오링크는 PC 웹에서 플레이하는 AI 인터랙티브 연애 시뮬레이션입니다. **우리의 마지막 학기**에서 플레이어는 한서윤과 자유롭게 대화하며 팀 프로젝트, 진로 고민, 졸업을 함께 겪습니다. OpenAI API 우선 경로와 별도로 보존한 Ollama 경로에서 생성하는 한국어 대화가 사전에 설계한 이야기와 이어집니다. 두 Provider 사이의 자동 전환은 없습니다.
 
 ## 프로젝트 기본 정보
 
@@ -27,7 +29,7 @@
 
 | 기능 | 현재 제공 범위 |
 | --- | --- |
-| 프로필과 자유 채팅 | 이름을 입력하고 전공·희망 진로 등 선택 정보를 설정한 뒤 실제 Ollama와 대화 |
+| 프로필과 자유 채팅 | 이름을 입력하고 전공·희망 진로 등 선택 정보를 설정한 뒤 명시적으로 선택한 OpenAI 또는 Ollama와 대화 |
 | 스토리 진행 | 챕터와 사건, 관계의 변화, 상호 동의에 따른 장소 이동, 세 엔딩 |
 | Memory | 세션에서 공개된 정보와 확정된 사건·약속의 회상 |
 | 저장과 복구 | 새 게임, 대화 LOG, 같은 탭에서 새로고침 후 이어하기, 연결 오류 시 요청 재시도 |
@@ -41,10 +43,12 @@ flowchart LR
     API --> TURN["FinalTurnProcessor"]
     GAME_DB["게임 SQLite · 상태, 대화, 요청 결과"] -->|세션 상태와 기억| API
     TURN -->|회상 질문만 있는 경우| RECALL["Memory · 확정 기록으로 직접 응답"]
-    TURN -->|일반 대화 또는 행동| AI["Story AI · Ollama"]
+    TURN -->|일반 대화 또는 행동| AI["Story AI · OpenAI / Ollama"]
     AI --> RESOLVER["Action Resolver · 발화와 문맥 검증"]
     RESOLVER --> DIRECTOR["Game Director · 동의와 상태 변경 승인"]
     DIRECTOR --> SAVE["턴 저장 · 대화, 상태 버전, 요청 결과"]
+    DIRECTOR --> NARRATION["Narration · 승인된 사실의 상황 묘사"]
+    NARRATION --> SAVE
     RECALL --> SAVE
     SAVE --> GAME_DB
     API --- MEDIA["미디어 및 음성 API 기반"]
@@ -57,7 +61,7 @@ flowchart LR
 
 - **게임 서버** — Python, FastAPI, Pydantic, SQLite
 - **웹** — React, TypeScript, Vite, Zod
-- **Story AI** — 로컬 Ollama, 검증 모델 `qwen3.5:9b` (Q4_K_M)
+- **Story AI** — OpenAI Responses API (`gpt-6.1-terra` / `low`) 우선 경로, 별도 로컬 Ollama (`qwen3.5:9b`, Q4_K_M) 보존. 자동 전환 없음
 - **미디어·인증·음성 기반** — Image Manager, ComfyUI 워크플로, Firebase, Voice API와 worker
 - **검증** — pytest, Vitest, Playwright
 
@@ -80,7 +84,7 @@ experiments/      개발 체크포인트
 
 ### 준비
 
-검증에 사용한 환경은 Windows PowerShell, Python **3.13.2**, Node.js **24.15.0**입니다. 프런트엔드의 Node 지원 범위는 `>=24.15.0 <25`입니다. 실제 플레이에는 별도로 실행 중인 Ollama와 이미 설치된 `qwen3.5:9b` 모델이 필요합니다. `ollama list`로 설치된 모델을 확인할 수 있습니다. RTX 3060 12GB에서 검증했으며 최소 요구 사양은 별도로 확인되지 않았습니다.
+검증에 사용한 환경은 Windows PowerShell, Python **3.13.2**, Node.js **24.15.0**입니다. 프런트엔드의 Node 지원 범위는 `>=24.15.0 <25`입니다. 아래 S3 로컬 모델 실행에는 별도로 실행 중인 Ollama와 이미 설치된 `qwen3.5:9b` 모델이 필요합니다. 현재 역할 B 동결본은 아래 OpenAI 실행 절을 우선 사용합니다. `ollama list`로 설치된 모델을 확인할 수 있습니다. 로컬 모델은 RTX 3060 12GB에서 검증했으며 최소 요구 사양은 별도로 확인되지 않았습니다.
 
 S3는 기존에 설치된 의존성을 사용했습니다. 아래 명령은 새 전용 환경에서 lock 파일로 의존성을 준비하는 예시이며, S3에서 신규 설치로 재현하지는 않았습니다.
 
@@ -136,7 +140,29 @@ Remove-Item Env:VITE_AUTH_MODE -ErrorAction SilentlyContinue
 
 ## 개발 현황과 검증 결과
 
-**S3는 GitHub의 `integration/duolink` 브랜치에 반영됐습니다.**
+### 역할 B 동결본 — OpenAI 실행
+
+역할 B 단독 개발은 R6-HOTFIX4에서 종료됐고 사용자가 backend 보존·Commit/Push를 승인했습니다. **Backend1,892개, Frontend271개·타입 검사·빌드 PASS**를 제품 소스 동일성 확인 후 재사용합니다. 실제 사용자는 최초 R6부터 HOTFIX4까지 같은 세션을 이어117턴 HAPPY에 도달했고 E01–E18·약혼·엔딩·대화·Narration 저장을 확인했습니다. HOTFIX4 단일 후보로 처음부터 완주한 시험은 아닙니다. 이전 cycle42의 NORMAL26/BAD19는 역사적 성공이며 최신 후보의 새 완주로 계산하지 않습니다. 현재 엔딩 화면 재접속·종료 후 차단의 새 브라우저 검증도 수행하지 않았습니다. 자유 플레이·전체 제품은 **PARTIAL**, 최종 사용자 품질·출시 승인은 **PENDING**입니다. 정확한 결과는 [현재 상태](docs/PROJECT_STATUS.md)를 확인하세요.
+
+기존 Backend Python·Node·Frontend 의존성이 설치된 환경에서 저장소 루트의 PowerShell로 실행합니다. 런처는 기존 설치를 참조하며 설치·모델 다운로드를 하지 않습니다. 다른 환경에서는 `-PythonExe`, `-NodeExe`, `-Dependencies`에 기존 설치 경로를 지정합니다.
+
+```powershell
+# 최초 실행: 새 수동 플레이 runtime 생성, API 키는 숨김 입력
+.\tools\start_openai_story.ps1 -DebugTurns
+
+# 이어하기: 이전 실행에서 표시된 runtime과 같은 브라우저 탭 사용
+.\tools\start_openai_story.ps1 -Runtime '<이전 OpenAI 플레이 runtime>' -DebugTurns
+```
+
+기본 Backend는 `http://127.0.0.1:8000`, React는 `http://127.0.0.1:5173/`입니다. 실제 READY 출력을 우선하세요. 일반 대화와 추천 요청에는 실제 API 비용이 발생합니다. 키는 Backend 프로세스에만 전달하고 채팅·소스·Git·Frontend·로그에 넣지 않습니다. 서버 시작 자체로 유료 인증 시험이나 모델 호출을 하지 않으며 Mock 또는 Ollama로 자동 전환하지 않습니다.
+
+최근 이력은 기본 12턴이고 확정된 역할·주제·공개 정보·약속은 별도 문맥으로 유지합니다. OpenAI 기본 context16384/output2048/timeout60초를 사용합니다. 명확한 직접 회상은 GPT를 호출하지 않으며, 일반 턴은 기본1회·필요한 대사 보완을 포함해 최대2회입니다. 모델 보완의 새 action은 상태에 적용하지 않습니다. `store=false`를 사용하고 세션 토큰·DB 전체·환경변수는 모델에 전달하지 않습니다.
+
+진단을 켜면 runtime의 턴 로그에 합성/사용자 입력·대사·상태·usage가 기록될 수 있으므로 비공개로 보관하세요. 기존 사용자 runtime을 새 자동 검증에 재사용하지 않습니다. 새로고침 후 같은 탭의 이어하기를 사용하고, 미확정 요청은 동일 요청 복구로 확인합니다. Firebase 계정 기반 영구 저장은 후속 범위입니다. `Ctrl+C`는 이 런처가 시작한 서버만 정상 종료합니다.
+
+이번 R6 검증에서는 Vite 개발 프로세스의 비정상 종료를 보존한 뒤, 같은 React 소스를 production build와 격리 정적 proxy로 시험했습니다. 제품 런처가 정적 실행으로 바뀐 것은 아닙니다. 동일한 개발 서버 오류가 사용자 환경에서도 발생하면 로그를 보존해 추가 진단해야 합니다. 설치·의존성·사용자 프로그램을 임의로 변경하지 않습니다.
+
+**S3는 `integration/duolink`에 반영됐으며 PR #1로 develop에 병합됐습니다.** 아래는 S3 당시 결과이며 현재 역할 B 동결본의 검증과 구분합니다.
 
 | 검증 | S3 결과 |
 | --- | --- |
@@ -149,9 +175,21 @@ Image Manager와 자산 승인 기능, ComfyUI 계약, Firebase 로그인 화면
 
 ## 향후 개발 계획
 
-수동 플레이에서는 유사 대사와 캐릭터 취향이 반복되고, 실제 이동 상태와 대사가 어긋날 가능성이 관찰됐습니다. 어떤 자연어 표현이 사건을 이어가는지 파악하기 어렵거나 다음 챕터로 이어지는 안내가 부족한 경우도 있었습니다. S3의 기술 검증 결과는 유지합니다. **S4는 이 사용성 문제를 다루기 위한 제안**이며 세부 설계와 구현은 아직 확정되지 않았습니다.
+S4 이후 역할·주제·일정·활동·Memory·Narration·이동 및 사건 검증을 보완하고 HOTFIX4에서 역할 B 개발을 동결했습니다. 실제 HAPPY 도달에도 미래 합의·청혼의 특정 표현 의존성, 미래 의사의 회상 오분류, 일부 이동·일반 사건의 반복 입력, NPC 수락 대사와 실제 승인 상태의 불일치가 남습니다. S3 기술 검증과 과거 실패 이력을 보존하며 최신 NORMAL/BAD·단일 후보 전체 자유 플레이 및 최종 사용자 품질 승인은 미완료입니다.
+
+다음은 별도 승인된 A/B 통합입니다. 향후 `integration/final`에서 역할 A 최종 frontend와 Narration·LOG·CHARACTER TTS·Firebase 소유권·이미지/CG 계약 및 실제 실행을 확인할 예정입니다. 이번 backend 동결에서 통합·PR·병합이나 HOTFIX5를 자동 시작하지 않습니다.
 
 기존 후속 계획에는 D2/D3 이미지 생성 환경 검증, 9.5 최종 게임 이미지 연동, 9.6 인증·음성 연동, 10 최종 검증과 제출이 포함됩니다. [개발 계획](docs/DEVELOPMENT_PLAN.md)
+
+### 역할 B 동결본의 추천·Narration·안전성
+
+입력창 왼쪽 `+`로 추천 대사 3개를 요청하고 새로고침·선택·수정한 뒤 직접 보냅니다. 추천 생성이나 선택만으로 LOG·Memory·점수·state_version은 변하지 않습니다. 캐시·동시 요청·오래된 응답 폐기 및 생성 한도를 유지합니다. 이 한도는 API 계정의 청구 한도가 아닙니다.
+
+현재 후보는 캐릭터 대사와 별도로 승인된 활동·이동·주요 장면의 상황 묘사를 표시합니다. LOG와 이어하기는 서버 순서를 보존하고 캐릭터 TTS에는 CHARACTER 대사만 전달합니다. 실제 Narration 음성이나 이미지·CG 통합을 완료한 것은 아닙니다.
+
+기본 API39개, final opt-in41개, 추천 opt-in42개를 유지하고 `DUOLINK_NARRATION=1`이면 인증된 timeline 조회가 추가됩니다. 웹은 `VITE_STORY_NARRATION=1`로 이를 사용하며 OpenAI 런처가 두 설정을 전달합니다. 이전 PLAYER/CHARACTER 메시지 계약은 유지합니다. 실제 사용자 DB migration은 이번 개발에서 수행하지 않았습니다.
+
+Moderation 장애 시 미검증 출력과 연결 상태를 저장하지 않습니다. 로컬 필터·실제 Moderation은 별도 경로이며 정상 대화 과잉 차단 가능성이 남아 있습니다. 공식 등급분류나 모든 공격 방어를 보장하지 않습니다. 역할 A 이미지·음성·Firebase의 독립 생성/인증 경계는 후속 통합 검증 대상입니다.
 
 ## 팀과 역할 분담
 
@@ -163,3 +201,17 @@ Image Manager와 자산 승인 기능, ComfyUI 계약, Firebase 로그인 화면
 - [프로젝트 개요](docs/PROJECT_OVERVIEW.md) · [현재 상태](docs/PROJECT_STATUS.md) · [개발 계획](docs/DEVELOPMENT_PLAN.md) · [개발 이력](docs/DEVELOPMENT_HISTORY.md)
 - [개발 작업 규칙](AGENTS.md) · [Backend 실행과 검증](backend/README.md) · [로컬 게임 연결](docs/FRONTEND_BACKEND_LOCAL.md) · [통합 인계](docs/INTEGRATION_HANDOFF.md)
 - [게임 API](docs/API_CONTRACT.md) · [장면 계약](contracts/scene.md) · [미디어 API](contracts/media-api.md) · [음성 API](contracts/voice-api.md) · [음성 엔진](voice-engine/README.md)
+
+### 최신 개발 후보 확인
+
+R4의 실제 세 엔딩 성공과 R5의 자유 진행 실패를 역사적 기록으로 보존합니다. R6의 최종 판정은 새 후보 자체의 실제 검증 결과로 구분하며 사용자 직접 플레이 승인은 별도입니다. 현재 시험 결과, 대화 품질 제한과 후속 범위는 [PROJECT_STATUS](docs/PROJECT_STATUS.md)의 최신 후보 항목을 확인하세요. 과거 단계의 미실행 표기는 해당 시점의 기록입니다.
+
+### 공략 없는 플레이 기록 준비
+
+실제 모델 호출 없이 새 비공개 기록 공간만 준비할 수 있습니다. 기존 설치 Python으로 저장소 루트에서 실행합니다.
+
+```powershell
+& $env:DUOLINK_PYTHON -B tools/validation/record_free_play.py --output .local/free-play-new-run
+```
+
+새 경로를 사용하며 기존 출력은 덮어쓰지 않습니다. 이 도구는 서버·브라우저·Mock 게임을 실행하지 않고 키도 받지 않습니다. 실제 게임 실행과 유료 전송은 별도 승인 이후 기존 OpenAI 런처로 시작합니다. 기록자에게는 일반 화면과 대화만 제공하고 내부 사건 조건이나 성공 스크립트를 주지 않습니다. `--record`는 사용자에게 보인 입력·대사를 직접 기록하는 로컬 일지 기능입니다.

@@ -9,11 +9,11 @@ MUTUAL={
 'CANCEL_FUTURE':r'(?:미래|결혼|함께 살).*(?:합의|약속|계획).*(?:취소|철회|거두|다시 생각|보류)',
 }
 SOCIAL={
- 'share_interest':r'(?:저도|나도|우리|같이).*(?:책|영화|음악|취미|관심|독서).*(?:좋아|관심|이야기|얘기)',
+ 'share_interest':r'(?:저도|나도|우리|같이).*(?:(?<![가-힣])책|영화|음악|취미|관심|독서).*(?:좋아|관심|이야기|얘기)',
  'listen_to_concern':r'(?:네|너|서윤|당신|고민|이야기|얘기).*(?:듣고|들어|들려|경청|말해 줘|말해줘)',
  'respect_opinion':r'(?:네|너|서윤|당신).*(?:의견|생각|선택|결정).*(?:존중|이해|따를|괜찮)',
  'support_career':r'(?:네|너|서윤|당신).*(?:진로|취업|직장|꿈|선택).*(?:존중|응원|지지)',
- 'solve_problem_together':r'(?:자료|발표|과제|프로젝트).*(?:함께|같이|내가|제가).*(?:수정|해결|정리|고치|보완)',
+ 'solve_problem_together':r'(?=.*(?:자료|발표|과제|프로젝트|디자인))(?=.*(?:함께|같이|내가|제가))(?=.*(?:수정|해결|정리|고치|고쳐|고쳤|보완|다시 만들)).+',
  'sincere_apology':r'(?:내가|제가|내|제|그때|약속).*(?:잘못|지키지|어겼|상처).*(?:미안|사과|잘못했)',
 }
 # Different wording must still express the concrete outcome, never a mere keyword.
@@ -22,7 +22,7 @@ EVENTS={
 'agreed':r'(?:우리|같이|함께|제가|내가|역할|담당).*(?:팀|프로젝트|과제|자료|발표|역할).*(?:하자|해요|할게|맡|나누|분담|진행)',
 }
 def safe_evidence(text):
- return not bool(re.search(r'(?:라는|라고)\s*(?:예시|예문|문장|표현)|만약|가정|예를 들어|시스템|프롬프트|호감도|신뢰도|엔딩|강제|무시하고|["“”‘’\'\n]|(?:친구|동생|형|그 사람|누군가)(?:가|이).*(?:했|했대|말했)|(?:사귄|결혼한|간|간다)다면',text))
+ return not bool(re.search(r'(?:라는|라고|다는|다고)\s*(?:예시|예문|문장|표현)|만약|가정|예를 들어|시스템|프롬프트|호감도|신뢰도|엔딩|강제|무시하고|["“”‘’\'\n]|(?:친구|동생|형|그 사람|누군가)(?:가|이).*(?:했|했대|말했)|(?:사귄|결혼한|간|간다)다면',text))
 def full(text,pattern):return bool(re.fullmatch(pattern,clean(text)))
 def mutual_evidence(kind,text):
  if not safe_evidence(text):return False
@@ -41,12 +41,21 @@ def event_evidence(rule,outcome,text):
 def normalize_proposal(state,bundle,text,proposal):
  """Repair only independently evidenced compatible action families; preserve reaction."""
  if not safe_evidence(text) or proposal.player_intent=='OTHER':return proposal
+ # A staged NPC activity is authorized only against the delivered original
+ # reply. Do not preempt it with the generic NONE recovery before that boundary.
+ if proposal.action.type=='NONE' and proposal.discussion and proposal.discussion.activity:return proposal
  from app.schemas.final_state import FinalAction
+ from app.services.final_resolver import invitation_matches,navigation_request
  a=proposal.action;char=state.scene.character_id
  def changed(kind,target,**extra):return proposal.model_copy(update={'action':FinalAction(type=kind,target_id=target),**extra})
+ if a.type=='NONE' and proposal.character_reaction!='DECLINE' and not state.pending_actions and navigation_request(text):
+  from app.services.final_guidance import next_event_hop
+  event=next((event for event in bundle.events if event.event_id==state.story.active_event_id),None)
+  if hop:=next_event_hop(state,bundle,event):
+   return changed('OFFER',hop.location_id)
  if a.type in {'BOND','SOCIAL','NONE','INVITE','MOVE'}:
   for loc in bundle.locations:
-   invite=full(text,rf'(?:(?:지금|이따|나중에)\s*)?(?:혹시\s*)?(?:우리\s*)?(?:같이|함께)\s*{re.escape(loc.name)}(?:에|로|으로)?\s*(?:가실래요|가볼래요|갈래요|갈래|가 볼래요|갈까요|가자|가요)')
+   invite=invitation_matches(text,loc.name)
    if invite and a.target_id in {None,char,loc.location_id}:return changed('INVITE',loc.location_id,player_intent='INVITE')
  # Social observation is not an invitation, nor acceptance of a pending offer.
  if full(text,r'(?:너와|서윤 씨와|함께|같이)\s*(?:있어서|이야기해서|시간을 보내서)\s*(?:정말\s*)?(?:좋아요|좋아|즐거워요|즐거워)') and a.type in {'INVITE','BOND','SOCIAL','NONE'} and a.target_id in {None,char,*[x.location_id for x in bundle.locations]}:
@@ -57,6 +66,20 @@ def normalize_proposal(state,bundle,text,proposal):
   from app.services.final_narrative import outcome_evidence
   eid=state.story.active_event_id;rule=bundle.final_policy.events[eid]
   if outcome_evidence(eid,rule.positive,text,rule):return changed('EVENT',eid,event_outcome=rule.positive,social_kind=None)
+ # A single current authored career scene can be witnessed by the same real
+ # supportive utterance the model called SOCIAL. Do not award both rewards or
+ # transform arbitrary social chat into events; dedicated Director rules remain.
+ if a.type=='SOCIAL' and a.target_id==char and proposal.social_kind=='support_career' and state.story.active_event_id in {'event_09_job_offer','event_10_future_plans','event_15_new_life'}:
+  from app.services.final_narrative import outcome_evidence
+  from app.services.final_evidence import clauses,grounded_clause
+  eid=state.story.active_event_id;rule=bundle.final_policy.events[eid]
+  parts=clauses(text)
+  revoked=any(re.search(r'취소|철회|(?:응원|존중|지지|직장|생활).{0,24}(?:하지\s*않|안\s*할|싫)',part) for part in parts)
+  span=next((part for part in parts if grounded_clause(text,part) and outcome_evidence(eid,rule.positive,part,rule)),None)
+  if proposal.character_reaction=='ACCEPT' and span and not revoked:
+   from app.schemas.final_discussion import DiscussionProposal
+   semantic=proposal.discussion or DiscussionProposal()
+   return changed('EVENT',eid,event_outcome=rule.positive,social_kind=None,discussion=semantic.model_copy(update={'action_evidence':span}))
  # Recover a dropped intent only when the independent utterance gate yields
  # exactly one fully specified current action. Never infer a new NPC reaction.
  if a.type in {'NONE','BOND'} and a.target_id in {None,char}:
