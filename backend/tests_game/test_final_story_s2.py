@@ -12,7 +12,7 @@ from app.schemas.story_ai import StoredMemory
 from app.schemas.final_state import FinalGameState
 from app.services.ollama_provider import StoryAIContextTooLarge,StoryAIInvalidResponse
 from final_story_support import fixture_state,proposal,PlannedProvider
-from test_final_api_s1 import factory,operations
+from test_final_api_s1 import factory,operations,BASE_OPERATIONS,FINAL_OPERATIONS,isolate_final_api_opt_ins
 from fastapi.testclient import TestClient
 
 def apply(s,b,text,p):
@@ -91,9 +91,9 @@ def test_dialogue_repair_is_one_extra_call_and_cannot_apply_new_action():
 def test_good_first_dialogue_is_reused_without_second_call():
  s,b=fixture_state(0);provider=Scripted([proposal(reply='수업이 곧 시작하겠네요. 오늘은 어떤 이야기를 하게 될까요?')]);req=TurnRequest(request_id='one',expected_state_version=0,message='오늘 수업 어때요?');a,msg,_=FinalTurnProcessor(provider).process(s,req,b,[],[]);assert len(provider.calls)==1 and a.state_version==1
 
-def test_explicit_env_opt_in_keeps_default39(monkeypatch,tmp_path):
- monkeypatch.delenv('DUOLINK_FINAL_API',raising=False);assert len(operations(factory(tmp_path/'a',PlannedProvider(),None)))==39
- monkeypatch.setenv('DUOLINK_FINAL_API','1');assert len(operations(factory(tmp_path/'b',PlannedProvider(),None)))==41
+def test_explicit_env_opt_in_preserves_default_operations(monkeypatch,tmp_path):
+ monkeypatch.delenv('DUOLINK_FINAL_API',raising=False);assert operations(factory(tmp_path/'a',PlannedProvider(),None))==BASE_OPERATIONS and len(BASE_OPERATIONS)==43
+ monkeypatch.setenv('DUOLINK_FINAL_API','1');assert operations(factory(tmp_path/'b',PlannedProvider(),None))==BASE_OPERATIONS|FINAL_OPERATIONS and len(BASE_OPERATIONS|FINAL_OPERATIONS)==48
  monkeypatch.setenv('DUOLINK_FINAL_API','maybe')
  with pytest.raises(ValueError):factory(tmp_path/'c',PlannedProvider(),None)
 
@@ -156,7 +156,7 @@ def test_normal_final_factory_uses_real_ollama_without_injected_provider(tmp_pat
  with TestClient(factory(tmp_path,None)) as c:
   assert type(c.app.state.story_processor.provider) is OllamaProvider
   r=c.post('/api/sessions',json={'world_id':'duolink_final','profile':{'name':'민준'}});assert r.status_code==201
-  assert len(operations(c.app))==41
+  assert operations(c.app)==BASE_OPERATIONS|FINAL_OPERATIONS and len(operations(c.app))==48
 
 
 def test_live_event_paraphrase_accepts_our_prefix_without_relaxing_consent():
@@ -213,3 +213,57 @@ def test_live_constrained_schema_requires_explicit_outcome_and_social_kind():
  s,b=fixture_state(2);messages=build_messages(s,b,'우리 과제 자료를 함께 준비하고 정리했어요.',[],[]);model=constrained_proposal(messages);assert {'event_outcome','social_kind'}<=set(model.model_json_schema()['required'])
  assert messages[-1]['content'].endswith('우리 과제 자료를 함께 준비하고 정리했어요.')
  with pytest.raises(Exception):model.model_validate(proposal('EVENT','event_03_first_project').model_dump(exclude={'event_outcome','social_kind'}))
+
+
+def narration_transition_fixture():
+ old,bundle=fixture_state(1);new,_=fixture_state(2)
+ # Narration unit fixtures only: no API full-play, DB write or state approval.
+ old.scene.location_id=new.scene.location_id='loc_classroom'
+ return old,new,bundle
+
+def test_narration_uses_changed_event_for_real_authored_route_without_mutating_state():
+ from app.services.final_guidance import route_description
+ from app.services.final_narration import transition_cues
+ old,new,bundle=narration_transition_fixture()
+ event=next(e for e in bundle.events if e.event_id==new.story.active_event_id)
+ expected=route_description(new,bundle,event)
+ assert expected is not None and old.story.active_event_id!=event.event_id
+ before=(old.model_dump(),new.model_dump())
+ assert expected in transition_cues(old,new,bundle)
+ assert (old.model_dump(),new.model_dump())==before
+
+def test_narration_does_not_invent_a_route_for_unchanged_missing_or_arrived_events():
+ from app.services.final_guidance import route_description
+ from app.services.final_narration import transition_cues
+ old,new,bundle=narration_transition_fixture()
+ event=next(e for e in bundle.events if e.event_id==new.story.active_event_id)
+ expected=route_description(new,bundle,event);assert expected is not None
+ unchanged=new.model_copy(deep=True)
+ assert expected not in transition_cues(unchanged,new,bundle)
+ arrived=new.model_copy(deep=True);arrived.scene.location_id=event.allowed_locations[0]
+ assert route_description(arrived,bundle,event) is None
+ assert expected not in transition_cues(old,arrived,bundle)
+ absent=new.model_copy(deep=True);absent.story.active_event_id=None
+ absent.story.event_status={key:'COMPLETED' if value=='ACTIVE' else value for key,value in absent.story.event_status.items()}
+ assert route_description(absent,bundle,None) is None and expected not in transition_cues(old,absent,bundle)
+ assert all(len(transition_cues(old,s,bundle))<=12 for s in (new,arrived,absent))
+
+def test_narration_preserves_relationship_and_ending_cues_without_state_authority():
+ from app.services.final_narration import transition_cues
+ old,new,bundle=narration_transition_fixture();character=new.scene.character_id
+ new.relationships[character].status='DATING'
+ before=(old.model_dump(),new.model_dump())
+ assert '서로의 마음을 확인한 두 사람은 연인으로 새로운 이야기를 시작했다.' in transition_cues(old,new,bundle)
+ assert (old.model_dump(),new.model_dump())==before
+ for ending,line in [('NORMAL','마지막 학기를 지나 각자의 길로 향하는 두 사람의 이야기가 끝을 맺었다.'),
+                     ('BAD','함께한 추억을 남긴 채 두 사람의 이야기가 끝을 맺었다.'),
+                     ('HAPPY','함께할 미래를 약속하며 두 사람의 이야기가 끝을 맺었다.')]:
+  prior,_=fixture_state({'NORMAL':13,'BAD':8,'HAPPY':17}[ending])
+  if ending=='NORMAL':prior.relationships[character].status='FRIENDS';prior.final_story.ever_dated=False
+  ended=prior.model_copy(deep=True);ended.story.ending_id=ending;ended.story.active_event_id=None
+  ended.story.event_status={key:'COMPLETED' if value=='ACTIVE' else value for key,value in ended.story.event_status.items()}
+  ended.relationships[character].status={'NORMAL':'FRIENDS','BAD':'BROKEN_UP','HAPPY':'ENGAGED'}[ending]
+  saved=ended.model_dump();cues=transition_cues(prior,ended,bundle)
+  if ending=='BAD':assert '두 사람은 연인으로 함께한 시간에 마침표를 찍었다.' in cues
+  if ending=='HAPPY':assert '서로의 뜻을 확인한 약속이 두 사람의 미래로 이어졌다.' in cues
+  assert line in cues and len(cues)==len(set(cues)) and len(cues)<=12 and ended.model_dump()==saved

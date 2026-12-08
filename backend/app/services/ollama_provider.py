@@ -19,17 +19,18 @@ class StoryAIContextTooLarge(Exception):
 
 
 class OllamaProvider:
-    def __init__(self, model='qwen3.5:9b', context=4096, timeout=60.0, transport=None):
+    def __init__(self, model='qwen3.5:9b', context=4096, timeout=60.0, transport=None, keep_alive: str | int = '15m'):
         self.model = model
         self.context = context
         self.timeout = timeout
         self.transport = transport  # injectable for tests only
+        self.keep_alive = keep_alive
         self._slot = BoundedSemaphore(1)
 
     def generate(self, messages: list[dict[str, str]], response_model=StoryAIResponse) -> StoryAIResponse:
         payload = {'model': self.model, 'messages': messages, 'stream': False,
                    'think': False, 'format': response_model.model_json_schema(),
-                   'keep_alive': '15m', 'options': {'num_ctx': self.context, 'num_predict': 256,
+                   'keep_alive': self.keep_alive, 'options': {'num_ctx': self.context, 'num_predict': 256,
                                                     'temperature': 0.2, 'seed': 42}}
         if not self._slot.acquire(blocking=False):
             raise StoryAIUnavailable('local model busy')

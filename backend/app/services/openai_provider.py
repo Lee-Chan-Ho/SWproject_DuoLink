@@ -3,6 +3,8 @@ import json
 import logging
 import math
 import os
+import re
+from pathlib import Path
 from threading import BoundedSemaphore
 import time
 from contextvars import ContextVar
@@ -235,3 +237,20 @@ def create_story_provider():
     from app.config import get_ollama_settings
     from app.services.ollama_provider import OllamaProvider
     return OllamaProvider(**get_ollama_settings())
+
+
+def read_openai_key(path: Path) -> str:
+    try:
+        lines = [line.strip() for line in path.read_text(encoding='utf-8-sig').splitlines()
+                 if line.strip() and not line.lstrip().startswith('#')]
+    except (OSError, UnicodeError):
+        raise ValueError('Could not read the OpenAI key file.') from None
+    matches = [match[1] for line in lines if (match := re.fullmatch(r'(?:export\s+)?OPENAI_API_KEY\s*=\s*(.+)', line))]
+    key = matches[0] if len(matches) == 1 else lines[0] if not matches and len(lines) == 1 else ''
+    return validate_openai_key(key.strip().strip('\"\''))
+
+
+def validate_openai_key(key: str) -> str:
+    if not re.fullmatch(r'sk-[A-Za-z0-9_-]{12,}', key):
+        raise ValueError('Set a valid server-side OPENAI_API_KEY.')
+    return key

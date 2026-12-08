@@ -6,11 +6,22 @@ export function FinalSuggestions({api,sessionId,version,disabled,onChoose}:{
  api:FinalBackendApi;sessionId:string;version:number;disabled:boolean;onChoose:(text:string)=>void;
 }) {
  const [open,setOpen]=useState(false),[lines,setLines]=useState<string[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState('');
+ const [availability,setAvailability]=useState<{api:FinalBackendApi;sessionId:string;available:boolean}|null>(null);
+ useEffect(()=>{
+  let current=true;
+  setAvailability(null);
+  void api.suggestionAvailability(sessionId).then(
+   available=>{if(current)setAvailability({api,sessionId,available});},
+   ()=>{if(current)setAvailability({api,sessionId,available:false});},
+  );
+  return ()=>{current=false;};
+ },[api,sessionId]);
+ const available=availability!==null&&availability.api===api&&availability.sessionId===sessionId&&availability.available;
  const generation=useRef(0),pending=useRef<{id:string;refresh:boolean}|null>(null),busy=useRef(false),button=useRef<HTMLButtonElement>(null);
- useEffect(()=>{generation.current++;pending.current=null;busy.current=false;setLoading(false);setOpen(false);setLines([]);setError('');},[sessionId,version,disabled]);
+ useEffect(()=>{generation.current++;pending.current=null;busy.current=false;setLoading(false);setOpen(false);setLines([]);setError('');},[api,sessionId,version,disabled]);
  useEffect(()=>()=>{generation.current++;},[]);
  async function load(refresh=false) {
-  if(disabled||busy.current)return;
+  if(!available||disabled||busy.current)return;
   busy.current=true;setLoading(true);setError('');const tag=generation.current;
   const request=pending.current??{id:crypto.randomUUID(),refresh};pending.current=request;
   try {
@@ -20,6 +31,7 @@ export function FinalSuggestions({api,sessionId,version,disabled,onChoose}:{
   } catch {if(tag===generation.current)setError('추천을불러오지 못했습니다. 같은 요청을 다시 확인하거나 직접 입력해 주세요.');}
   finally {if(tag===generation.current){busy.current=false;setLoading(false);}}
  }
+ if(!available)return null;
  return <div className="final-suggestions" onKeyDown={event=>{if(event.key==='Escape'){setOpen(false);button.current?.focus();}}}>
   <button ref={button} type="button" title="추천대사" aria-label="추천대사" aria-expanded={open} aria-controls="final-suggestion-panel" disabled={disabled}
    onClick={()=>{if(!open&&!lines.length)void load();setOpen(!open);}}>+</button>

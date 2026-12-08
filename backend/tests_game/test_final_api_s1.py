@@ -15,9 +15,59 @@ from validation_support import settings,verifier
 def factory(directory,provider,enabled=True):return create_app(directory/'game.sqlite3',story_mode='director',provider=provider,media_settings=replace(settings(directory),generation_enabled=False),session_verifier=verifier(),enable_final_api=enabled)
 def operations(app):return {(m.upper(),p) for p,v in app.openapi()['paths'].items() for m in v if m in {'get','post','put','delete','patch','head','options'}}
 
-def test_default39_preserved_and_two_opt_in_operations_only(tmp_path):
- base=factory(tmp_path/'b',PlannedProvider(),False);extra=factory(tmp_path/'e',PlannedProvider());assert len(operations(base))==39 and operations(base)<operations(extra) and len(operations(extra))==41
- assert operations(extra)-operations(base)=={('GET','/api/sessions/{session_id}/final'),('POST','/api/sessions/{session_id}/profile')}
+
+LEGACY_OPERATIONS={tuple(item) for item in json.loads((Path(__file__).resolve().parents[1]/'tests_support/api_baseline.json').read_text(encoding='utf-8'))}
+VOICE_OPERATIONS={
+ ('GET','/api/voice/profile'),('POST','/api/voice/profile'),
+ ('POST','/api/voice/profiles/{profile_id}/delete'),('POST','/api/voice/synthesis'),
+ ('GET','/api/voice/jobs/{job_id}'),('POST','/api/voice/requests/cancel'),
+ ('POST','/api/voice/jobs/{job_id}/cancel'),('GET','/api/voice/jobs/{job_id}/content'),
+}
+SIGNUP_UPDATE_OPERATIONS={
+ ('GET','/api/auth/signup/policy'),('POST','/api/auth/signup'),
+ ('GET','/api/auth/updates'),('DELETE','/api/auth/updates'),
+}
+BASE_OPERATIONS=LEGACY_OPERATIONS|VOICE_OPERATIONS|SIGNUP_UPDATE_OPERATIONS
+FINAL_OPERATIONS={
+ ('GET','/api/sessions/{session_id}/final'),('POST','/api/sessions/{session_id}/profile'),
+ ('GET','/api/sessions/{session_id}/final/artwork/{context_id}'),
+ ('GET','/api/sessions/{session_id}/final/voice'),('POST','/api/sessions/{session_id}/final/voice'),
+}
+SUGGESTION_OPERATIONS={('GET','/api/sessions/{session_id}/suggestions'),('POST','/api/sessions/{session_id}/suggestions')}
+TIMELINE_OPERATIONS={('GET','/api/sessions/{session_id}/timeline')}
+FIREBASE_GAME_OPERATIONS={('GET','/api/account/game/latest')}
+
+@pytest.fixture(autouse=True)
+def isolate_final_api_opt_ins(monkeypatch):
+ for name in ('DUOLINK_FINAL_API','DUOLINK_SUGGESTIONS','DUOLINK_NARRATION','DUOLINK_FIREBASE_GAME_ACCOUNTS','DUOLINK_MODERATION'):
+  monkeypatch.setenv(name,'0')
+ monkeypatch.setenv('DUOLINK_STORY_PROVIDER','ollama')
+
+def test_default_operations_preserved_and_final_operations_are_opt_in(tmp_path):
+ base=factory(tmp_path/'b',PlannedProvider(),False);extra=factory(tmp_path/'e',PlannedProvider())
+ assert len(BASE_OPERATIONS)==43 and operations(base)==BASE_OPERATIONS
+ assert operations(base)<operations(extra) and len(operations(extra))==48
+ assert operations(extra)-operations(base)==FINAL_OPERATIONS
+
+@pytest.mark.parametrize('suggestions,narration,accounts,count',[
+ (False,False,False,48),(True,False,False,50),(False,True,False,49),
+ (False,False,True,49),(True,True,True,52),
+])
+def test_each_final_opt_in_adds_only_its_explicit_operations(tmp_path,monkeypatch,suggestions,narration,accounts,count):
+ for name,value in [('DUOLINK_SUGGESTIONS',suggestions),('DUOLINK_NARRATION',narration),('DUOLINK_FIREBASE_GAME_ACCOUNTS',accounts)]:
+  monkeypatch.setenv(name,'1' if value else '0')
+ app=factory(tmp_path,PlannedProvider())
+ expected=BASE_OPERATIONS|FINAL_OPERATIONS
+ if suggestions:expected|=SUGGESTION_OPERATIONS
+ if narration:expected|=TIMELINE_OPERATIONS
+ if accounts:expected|=FIREBASE_GAME_OPERATIONS
+ assert operations(app)==expected and len(operations(app))==count
+
+def test_suggestion_get_and_post_are_absent_without_the_final_api(tmp_path,monkeypatch):
+ monkeypatch.setenv('DUOLINK_SUGGESTIONS','1');monkeypatch.setenv('DUOLINK_NARRATION','1')
+ app=factory(tmp_path,PlannedProvider(),False)
+ assert operations(app)==BASE_OPERATIONS and operations(app).isdisjoint(SUGGESTION_OPERATIONS|TIMELINE_OPERATIONS)
+
 
 def test_profile_settings_update_is_private_atomic_versioned_and_idempotent(tmp_path):
  play=ApiPlay(tmp_path)
@@ -88,3 +138,82 @@ def test_full_story_via_real_game_api_no_state_injection(tmp_path,ending):
   report={'verdict':'PASS','kind':'DETERMINISTIC_ENGINE_PLAY_NOT_ACTUAL_MODEL','ending':ending,'turns':sum(x['kind']=='turn' for x in play.trace),'sub_events':subs,'restart_verified':True,'ended_lock':True,'all_changes_via_api':True,'trace':play.trace,'wire':play.wire,'provider_calls':len(play.provider.calls),'final_state':play.get(),'final_snapshot':play.snapshot()}
   (tmp_path/('full_play_'+ending+'.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
  finally:play.close()
+
+
+def availability_snapshot(client,sid,token):
+ from copy import deepcopy
+ store=client.app.state.game_store;state=store.get_state(sid,token)
+ history,memories=store.story_context(sid,token,state)
+ service=client.app.state.final_suggestions
+ return (state.model_dump(),[m.model_dump() for m in history],[m.model_dump() for m in memories],
+         [m.model_dump() for m in store.list_messages(sid,token)],
+         deepcopy(service._entries),deepcopy(service._calls),set(service._active))
+
+def test_suggestion_availability_auth_read_only_budget_and_post_guards(tmp_path,monkeypatch):
+ monkeypatch.setenv('DUOLINK_SUGGESTIONS','1');provider=PlannedProvider()
+ with TestClient(factory(tmp_path,provider)) as c:
+  one=c.post('/api/sessions',json={'world_id':'duolink_final','profile':{'name':'테스트'}}).json()
+  other=c.post('/api/sessions',json={'world_id':'duolink_final','profile':{'name':'다른테스트'}}).json()
+  sid=one['state']['session_id'];token=one['session_token'];url='/api/sessions/'+sid+'/suggestions'
+  headers={'Authorization':'Bearer '+token};wrong={'Authorization':'Bearer '+other['session_token']}
+  before=availability_snapshot(c,sid,token)
+  assert c.get(url).status_code==401 and c.get(url,headers=wrong).status_code==404
+  response=c.get(url,headers=headers)
+  assert response.status_code==200 and response.json()=={'available':True}
+  # The root's existing session cache middleware keeps the final header no-store.
+  assert 'no-store' in response.headers['cache-control']
+  assert availability_snapshot(c,sid,token)==before and provider.calls==[]
+  body={'request_id':'availability_guard','expected_state_version':999}
+  assert c.post(url,json=body).status_code==401
+  assert c.post(url,headers=wrong,json=body).status_code==404
+  stale=c.post(url,headers=headers,json=body)
+  assert stale.status_code==409 and stale.json()['detail']['code']=='STATE_CONFLICT'
+  assert availability_snapshot(c,sid,token)==before and provider.calls==[]
+
+@pytest.mark.parametrize('kind',['mock','ollama','non_final','ended'])
+def test_unavailable_recommendations_do_not_generate_or_write(tmp_path,monkeypatch,kind):
+ import httpx
+ from app.services.ollama_provider import OllamaProvider
+ from final_story_support import fixture_state
+ monkeypatch.setenv('DUOLINK_SUGGESTIONS','1')
+ provider=PlannedProvider();network=[]
+ def unexpected(request):
+  network.append(request);pytest.fail('No external provider request is permitted')
+ selected=OllamaProvider(transport=httpx.MockTransport(unexpected)) if kind=='ollama' else provider
+ app=create_app(tmp_path/'game.sqlite3',story_mode='mock' if kind=='mock' else 'director',provider=selected,
+                media_settings=replace(settings(tmp_path),generation_enabled=False),session_verifier=verifier(),enable_final_api=True)
+ with TestClient(app) as c:
+  if kind=='ended':
+   # A terminal-state endpoint fixture, not a full-play or forced-ending success claim.
+   state,bundle=fixture_state(17);ids=main_ids(bundle)
+   state.story.active_event_id=None;state.story.event_status[ids[17]]='COMPLETED'
+   state.story.event_results[ids[17]]='accepted';state.story.ending_id='HAPPY'
+   state.relationships['character_01'].status='ENGAGED'
+   app.state.scenarios.for_state(state)
+   state,token=app.state.game_store.create_session(state);sid=state.session_id
+  else:
+   body={'world_id':'director_demo'} if kind=='non_final' else {'world_id':'duolink_final','profile':{'name':'테스트'}}
+   created=c.post('/api/sessions',json=body);assert created.status_code==201
+   result=created.json();sid=result['state']['session_id'];token=result['session_token']
+  before=availability_snapshot(c,sid,token)
+  response=c.get('/api/sessions/'+sid+'/suggestions',headers={'Authorization':'Bearer '+token})
+  assert response.status_code==200 and response.json()=={'available':False}
+  assert availability_snapshot(c,sid,token)==before and provider.calls==[] and network==[]
+
+def test_suggestion_availability_keeps_firebase_ownership_separate(tmp_path,monkeypatch):
+ from validation_support import FakeVerifier,grant
+ from app.media_api.schemas import RegisterScope
+ monkeypatch.setenv('DUOLINK_SUGGESTIONS','1')
+ alice={'Authorization':'Bearer availability-alice-fixture'};bob={'Authorization':'Bearer availability-bob-fixture'}
+ caps=frozenset({'media:read'});provider=PlannedProvider()
+ identity=FakeVerifier({alice['Authorization']:grant('alice','scope_alice',caps),bob['Authorization']:grant('bob','scope_bob',caps)})
+ app=create_app(tmp_path/'game.sqlite3',story_mode='director',provider=provider,media_settings=replace(settings(tmp_path),generation_enabled=False),
+                session_verifier=identity,enable_final_api=True,firebase_game_accounts=True)
+ with TestClient(app) as c:
+  for uid in ('alice','bob'):app.state.repository.register_scope(RegisterScope(scope_id='scope_'+uid,kind='USER',principal_id=uid))
+  created=c.post('/api/sessions',headers=alice,json={'world_id':'duolink_final','profile':{'name':'테스트'}})
+  assert created.status_code==201
+  result=created.json();url='/api/sessions/'+result['state']['session_id']+'/suggestions'
+  assert c.get(url).status_code==401 and c.get(url,headers=bob).status_code==404
+  assert c.get(url,headers={'Authorization':'Bearer '+result['session_token']}).status_code==401
+  assert c.get(url,headers=alice).json()=={'available':True} and provider.calls==[]

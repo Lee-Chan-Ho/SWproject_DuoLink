@@ -16,7 +16,7 @@ export function PortalNavigation({ account, path, mode, onNavigate, onLogout }: 
     <nav className="account-nav" aria-label="계정 메뉴"><a href="/game" aria-label="DUOLINK 홈" onClick={event => { event.preventDefault(); onNavigate('/game'); }}>DUOLINK</a>
       <div className="account-links">{main.map(item => <a key={item.path} href={item.path} aria-current={item.active ? 'page' : undefined}
         onClick={event => { event.preventDefault(); onNavigate(item.path); }}>{item.title}</a>)}</div>
-      <div className="account-controls">{account.role !== 'PLAYER' && <span>{roleLabels[account.role]}</span>}<span className="preview-pill">{mode === 'firebase' ? 'Firebase 인증' : '목 계정'}</span>
+      <div className="account-controls">{account.role !== 'PLAYER' && <span>{roleLabels[account.role]}</span>}{mode === 'mock' && <span className="preview-pill">목 계정</span>}
         <button onClick={onLogout}>로그아웃</button>
         <button className="account-avatar" aria-label="계정 화면 열기" title="계정 화면" aria-current={accountArea ? 'page' : undefined}
           onClick={() => onNavigate('/account')}><LineIcon name="user" /></button>

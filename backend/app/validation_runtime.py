@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-PREFIXES = ('DUOLINK_', 'AWS_', 'VITE_', 'GOOGLE_', 'FIREBASE_', 'GCLOUD_')
+PREFIXES = ('DUOLINK_', 'AWS_', 'VITE_', 'GOOGLE_', 'FIREBASE_', 'GCLOUD_', 'OPENAI_')
 
 def runtime_environment(root, parent=None):
     root = Path(root).resolve()

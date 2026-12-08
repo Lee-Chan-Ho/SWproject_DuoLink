@@ -40,7 +40,7 @@ class FirebaseGateway:
             except (auth.InvalidIdTokenError,auth.ExpiredIdTokenError,auth.RevokedIdTokenError,auth.UserDisabledError,ValueError) as error:
                 raise RepositoryError('UNAUTHORIZED',401) from error
             except FirebaseError as error:raise RepositoryError('FIREBASE_AUTH_UNAVAILABLE',503) from error
-            return VerifiedFirebaseIdentity(value['uid'],float(value['exp']))
+            return VerifiedFirebaseIdentity(value['uid'],float(value['exp']),value.get('firebase',{}).get('sign_in_provider'),value.get('email'))
         return await asyncio.to_thread(verify)
 
     def _mirror_scope(self,binding,remote):
@@ -76,6 +76,19 @@ class FirebaseGateway:
         except cloud_errors.GoogleAPICallError as error:raise cloud_failure(error) from error
 
     async def load_binding(self,uid):return await asyncio.to_thread(self._load_binding,uid)
+
+    def updates_subscription(self, uid):
+        try:
+            snapshot = self.db.collection('updateSubscriptions').document(uid).get(timeout=10, retry=None)
+            return bool(snapshot.exists and snapshot.to_dict().get('active') is True)
+        except cloud_errors.GoogleAPICallError as error:
+            raise cloud_failure(error) from error
+
+    def remove_updates_subscription(self, uid):
+        try:
+            self.db.collection('updateSubscriptions').document(uid).delete(timeout=10, retry=None)
+        except cloud_errors.GoogleAPICallError as error:
+            raise cloud_failure(error) from error
 
     def readiness(self):
         result={'project_id':self.project_id,'credentials_initialized':True,'remote_writes':0,'storage_initialized':False,'analytics_initialized':False}

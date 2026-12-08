@@ -79,8 +79,17 @@ def character_input(rules):
     return data,rules,source
 
 
-def test_character_import_preserves_private_evidence_and_is_idempotent(repository,tmp_path):
+@pytest.mark.parametrize('external', [False, True])
+def test_character_import_preserves_private_evidence_and_is_idempotent(repository,tmp_path,external):
     binding,assets,rules=setup(repository,tmp_path);data,rules,source=character_input(rules)
+    if external:
+        source = {
+            'source_type': 'EXTERNAL_ARCHIVE',
+            'provider': 'chatgpt',
+            'archive_sha256': 'c' * 64,
+            'archive_member': 'characters/casual/candidate.png',
+            'image_sha256': source['image_sha256'],
+        }
     first=import_image(repository,assets,binding,data,rules,purpose='CHARACTER',source=source,apply=True)
     second=import_image(repository,assets,binding,data,rules,purpose='CHARACTER',source=source,apply=True)
     assert first['asset_id']==second['asset_id'] and second['status']=='EXISTING'

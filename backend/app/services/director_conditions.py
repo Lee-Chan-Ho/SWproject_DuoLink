@@ -7,4 +7,3 @@ def conditions_met(state, c):
                     x.min_affection <= r.affection <= x.max_affection and
                     x.min_trust <= r.trust <= x.max_trust and
                     (not x.statuses or r.status in x.statuses) for x in c.relationships))
-

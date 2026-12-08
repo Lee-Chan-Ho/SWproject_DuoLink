@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$KeyPath,[string]$Project='duolink-jun',[int]$WebPort=5181,[int]$ApiPort=8010,[Alias('PythonPath')][string]$PythonExe,[string]$NodeExe,[string]$RuntimeDirectory,[switch]$VoiceApi)
+param([string]$KeyPath,[string]$Project='duolink-jun',[int]$WebPort=5181,[int]$ApiPort=8010,[Alias('PythonPath')][string]$PythonExe,[string]$NodeExe,[string]$RuntimeDirectory,[switch]$VoiceApi,[ValidateSet('signup-ko-v2')][string]$SignupPolicyVersion)
 $ErrorActionPreference='Stop'
 $taskRoot=Split-Path -Parent $PSScriptRoot
 $taskFolder=if ($RuntimeDirectory) { [IO.Path]::GetFullPath($RuntimeDirectory) } else { Join-Path $taskRoot '.local/firebase' }
@@ -17,6 +17,7 @@ $env:DUOLINK_GENERATION='1';$env:DUOLINK_DEV_OLLAMA='0';$env:DUOLINK_STORAGE='di
 $env:DUOLINK_RUNTIME_DIRECTORY=$taskFolder
 $env:DUOLINK_VOICE=if ($VoiceApi) { '1' } else { '0' }
 $env:DUOLINK_VOICE_ENGINE_CONFIGURED='0';$env:DUOLINK_VOICE_DIRECTORY=(Join-Path $taskFolder 'voice')
+if ($SignupPolicyVersion) { $env:DUOLINK_FIREBASE_SIGNUP_POLICY=$SignupPolicyVersion } else { Remove-Item Env:DUOLINK_FIREBASE_SIGNUP_POLICY -ErrorAction SilentlyContinue }
 . (Join-Path $PSScriptRoot 'resolve_python.ps1')
 $taskPython=Resolve-DuoLinkPython -PythonExe $PythonExe
 . (Join-Path $PSScriptRoot 'resolve_node.ps1')

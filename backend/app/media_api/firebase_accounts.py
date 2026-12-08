@@ -41,6 +41,8 @@ class FirebaseAccountBinding(ContractModel):
 class VerifiedFirebaseIdentity:
     uid:str
     expires_at:float
+    sign_in_provider:str|None=None
+    email:str|None=None
 
 
 class FirebaseSessionVerifier:

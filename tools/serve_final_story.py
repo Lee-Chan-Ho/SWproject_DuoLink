@@ -1,36 +1,137 @@
 """Explicit local final-story server. All mutable paths belong to one runtime."""
 from pathlib import Path
-import argparse,os,sys
-p=argparse.ArgumentParser();p.add_argument('--runtime',type=Path,required=True);p.add_argument('--port',type=int,default=8000)
-p.add_argument('--story-provider',choices=['ollama','openai'],default=os.getenv('DUOLINK_STORY_PROVIDER','ollama'))
-p.add_argument('--debug-turns',action='store_true',help='Write redacted turn traces inside this isolated runtime')
-a=p.parse_args()
-if not 1<=a.port<=65535:p.error('port outside 1..65535')
-root=a.runtime.expanduser().resolve();source=Path(__file__).resolve().parents[1]
-if root==source or source.is_relative_to(root) or root.is_relative_to(source):p.error('runtime must be separate from product source')
-root.mkdir(parents=True,exist_ok=True)
-sys.path.insert(0,str(source/'backend'))
-from app.validation_runtime import runtime_environment,sqlite_audit_guard
-from app.services.openai_provider import OPENAI_ENV,OpenAIProvider,OpenAIConfigurationError
-openai_env={key:os.environ[key] for key in OPENAI_ENV if key in os.environ} if a.story_provider=='openai' else {}
-if a.story_provider=='openai':
-    try:OpenAIProvider()
-    except OpenAIConfigurationError as exc:p.error(str(exc))
-settings=runtime_environment(root);temp=root/'temp';temp.mkdir(exist_ok=True)
-settings.update(DUOLINK_FINAL_API='1',DUOLINK_STORY_MODE='director',DUOLINK_OLLAMA_MODEL='qwen3.5:9b',DUOLINK_OLLAMA_CONTEXT='4096',DUOLINK_OLLAMA_TIMEOUT='60',TEMP=str(temp),TMP=str(temp))
-settings.pop('OPENAI_API_KEY',None)
+import argparse
+import os
+import sys
+
+p = argparse.ArgumentParser()
+p.add_argument('--runtime', type=Path, required=True)
+p.add_argument('--port', type=int, default=8000)
+p.add_argument('--story-provider', choices=('ollama', 'openai'), default=None)
+p.add_argument('--debug-turns', action='store_true', help='Write private turn traces inside this runtime')
+p.add_argument('--story-artwork', action='store_true', help='Enable shared Firestore artwork explicitly')
+p.add_argument('--local-voice', action='store_true', help='Enable explicitly configured local final-story voices')
+p.add_argument('--mock-story', action='store_true', help='Explicit limited UI preview without model inference')
+p.add_argument('--ollama-model', default='qwen3.5:9b', help='Use an existing installed local model')
+p.add_argument('--openai-key-file', type=Path, help='Read a private server-side key file')
+p.add_argument('--openai-model', default=None)
+p.add_argument('--firebase-game', action='store_true', help='Require verified Firebase game ownership')
+p.add_argument('--signup-policy', choices=('signup-ko-v2',))
+a = p.parse_args()
+if not 1 <= a.port <= 65535:
+    p.error('port outside 1..65535')
+if a.signup_policy and not a.firebase_game:
+    p.error('--signup-policy requires --firebase-game')
+env_provider = os.getenv('DUOLINK_STORY_PROVIDER')
+if env_provider is not None and env_provider not in ('ollama', 'openai'):
+    p.error('DUOLINK_STORY_PROVIDER must be ollama or openai')
+if a.mock_story and (a.openai_key_file is not None or a.story_provider == 'openai' or a.openai_model is not None):
+    p.error('--mock-story cannot be combined with explicit OpenAI options')
+if a.story_provider == 'ollama' and (a.openai_key_file is not None or a.openai_model is not None):
+    p.error('--story-provider ollama cannot be combined with OpenAI options')
+provider = a.story_provider or ('openai' if a.openai_key_file is not None else env_provider or 'ollama')
+if a.mock_story:
+    provider = 'ollama'  # Explicit mock mode never restores inherited OpenAI settings.
+if a.openai_model is not None and provider != 'openai':
+    p.error('--openai-model requires an OpenAI provider selection')
+
+root = a.runtime.expanduser().resolve()
+source = Path(__file__).resolve().parents[1]
+if root == source or source.is_relative_to(root) or root.is_relative_to(source):
+    p.error('runtime must be separate from product source')
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(source / 'backend'))
+from app.validation_runtime import runtime_environment, sqlite_audit_guard
+from app.services.openai_provider import (
+    OPENAI_ENV, OpenAIProvider, OpenAIConfigurationError, read_openai_key,
+)
+
+# Validate effective settings before creating the runtime. Construction makes no API call.
+openai_env = {}
+if provider == 'openai' and not a.mock_story:
+    openai_env = {key: os.environ[key] for key in OPENAI_ENV if key in os.environ}
+    if a.openai_key_file is not None:
+        try:
+            openai_env['OPENAI_API_KEY'] = read_openai_key(a.openai_key_file)
+        except ValueError as error:
+            p.error(str(error))
+    if a.openai_model is not None:
+        openai_env['DUOLINK_OPENAI_MODEL'] = a.openai_model
+    openai_env.setdefault('DUOLINK_OPENAI_MODEL', 'gpt-6.1-terra')
+    openai_env.setdefault('DUOLINK_MODERATION', '1')
+    if openai_env['DUOLINK_MODERATION'] not in ('0', '1'):
+        p.error('DUOLINK_MODERATION must be 0 or 1')
+    # The canonical provider also reads history/effort/token/timeout environment values.
+    # Give validation exactly the whitelist that will reach the server, then restore it.
+    previous = {key: os.environ.get(key) for key in OPENAI_ENV}
+    try:
+        for key in OPENAI_ENV:
+            os.environ.pop(key, None)
+        os.environ.update(openai_env)
+        OpenAIProvider(api_key=openai_env.get('OPENAI_API_KEY', ''),
+                       model=openai_env['DUOLINK_OPENAI_MODEL'])
+    except OpenAIConfigurationError as error:
+        p.error(str(error))
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+opt_in = {}
+if a.firebase_game:
+    names = ('DUOLINK_FIREBASE_PROJECT_ID', 'GOOGLE_APPLICATION_CREDENTIALS')
+    if not all(os.getenv(name) for name in names):
+        p.error('Set DUOLINK_FIREBASE_PROJECT_ID and GOOGLE_APPLICATION_CREDENTIALS')
+    opt_in.update({name: os.environ[name] for name in names})
+    opt_in.update(DUOLINK_FIREBASE_AUTH='1', DUOLINK_FIREBASE_GAME_ACCOUNTS='1')
+    if a.signup_policy:
+        opt_in['DUOLINK_FIREBASE_SIGNUP_POLICY'] = a.signup_policy
+if a.story_artwork:
+    names = ('DUOLINK_STORY_ARTWORK_KEY', 'DUOLINK_STORY_ARTWORK_PROJECT')
+    if not all(os.getenv(name) for name in names):
+        p.error('Set both DUOLINK_STORY_ARTWORK_KEY and DUOLINK_STORY_ARTWORK_PROJECT')
+    opt_in.update({name: os.environ[name] for name in names})
+if a.local_voice:
+    for name in ('DUOLINK_FINAL_VOICE_PYTHON', 'DUOLINK_FINAL_VOICE_MODEL',
+                 'DUOLINK_FINAL_VOICE_ADAPTER', 'DUOLINK_FINAL_HEROINE_PROFILE'):
+        if not os.getenv(name):
+            p.error(f'Set {name} to an existing local voice asset')
+        path = Path(os.environ[name]).expanduser().resolve()
+        if not (path.is_dir() if name == 'DUOLINK_FINAL_VOICE_MODEL' else path.is_file()):
+            p.error(f'Set {name} to an existing local voice asset')
+        opt_in[name] = str(path)
+
+settings = runtime_environment(root)
+temp = root / 'temp'
+temp.mkdir(exist_ok=True)
+settings.update(DUOLINK_FINAL_API='1', DUOLINK_STORY_MODE='mock' if a.mock_story else 'director',
+                DUOLINK_OLLAMA_MODEL=a.ollama_model, DUOLINK_OLLAMA_CONTEXT='4096',
+                DUOLINK_OLLAMA_TIMEOUT='60', TEMP=str(temp), TMP=str(temp))
+settings.pop('OPENAI_API_KEY', None)
 settings.update(openai_env)
-settings['DUOLINK_STORY_PROVIDER']=a.story_provider
-settings['DUOLINK_SUGGESTIONS']='1' if a.story_provider=='openai' else '0'
-settings['DUOLINK_MODERATION']=openai_env.get('DUOLINK_MODERATION','1') if a.story_provider=='openai' else '0'
-settings['DUOLINK_FINAL_DEBUG']='1' if a.debug_turns else '0'
-settings['DUOLINK_NARRATION']='1'
-os.environ.clear();os.environ.update(settings);sys.dont_write_bytecode=True;sys.addaudithook(sqlite_audit_guard(root))
-# Constructing a provider does not load/infer a GPU model. Actual game turns do.
+settings.update(opt_in)
+settings['DUOLINK_STORY_PROVIDER'] = provider
+settings['DUOLINK_SUGGESTIONS'] = '1' if provider == 'openai' and not a.mock_story else '0'
+settings['DUOLINK_MODERATION'] = openai_env.get('DUOLINK_MODERATION', '1') if provider == 'openai' and not a.mock_story else '0'
+settings['DUOLINK_FINAL_DEBUG'] = '1' if a.debug_turns else '0'
+settings['DUOLINK_NARRATION'] = '1'
+# Override inherited cache destinations; never create cache output in A/B lab directories.
+settings['NUMBA_CACHE_DIR'] = str(root / 'cache' / 'numba')
+if a.local_voice:
+    settings['HF_HOME'] = str(root / 'cache' / 'huggingface')
+    settings['TORCH_HOME'] = str(root / 'cache' / 'torch')
+os.environ.clear()
+os.environ.update(settings)
+sys.dont_write_bytecode = True
+sys.addaudithook(sqlite_audit_guard(root))
+
 from serve_api import build_server
 import logging
-logging.basicConfig(level=logging.WARNING,format='%(asctime)s %(levelname)s %(name)s %(message)s')
+logging.basicConfig(level=logging.WARNING, format='%(asctime)s %(levelname)s %(name)s %(message)s')
 logging.getLogger('app.services.openai_provider').setLevel(logging.INFO)
 logging.getLogger('app.services.final_suggestions').setLevel(logging.INFO)
 logging.getLogger('app.services.final_safety').setLevel(logging.INFO)
-build_server('127.0.0.1',a.port).run()
+build_server('127.0.0.1', a.port).run()

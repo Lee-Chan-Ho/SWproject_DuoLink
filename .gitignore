@@ -69,6 +69,7 @@ assets/uploads/
 recordings/
 voice-samples/
 *.wav
+!/frontend/public/media/audio/opening-narration.wav
 *.mp3
 *.webm
 *.ogg

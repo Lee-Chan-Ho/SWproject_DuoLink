@@ -50,9 +50,9 @@ def transition_cues(old, new, bundle=None):
     cues = []
     if b.narration_mood == 'QUIET_PAUSE':
         cues.append('잠시 대화 사이로 조용한 여백이 흘렀다.')
-    current=new.story.active_event_id
-    intro=INTRODUCTIONS.get(current)
-    entered=old.story.active_event_id!=current or old.scene.location_id!=new.scene.location_id
+    current_event_id=new.story.active_event_id
+    intro=INTRODUCTIONS.get(current_event_id)
+    entered=old.story.active_event_id!=current_event_id or old.scene.location_id!=new.scene.location_id
     intro_text=intro[1] if intro and entered and not b.remote and new.scene.location_id in intro[0] else None
     if not a.facts.get('project_solution') and b.facts.get('project_solution'):
         cues.append('두 사람은 함께 발표 자료를 손보고 수정한 내용을 나란히 살펴보았다.')
@@ -65,9 +65,9 @@ def transition_cues(old, new, bundle=None):
         title = next((e.title for e in bundle.events if e.event_id == eid), None) if bundle else None
         cues.append(f'「{title}」의 한 장면이 마무리되었다.' if title else '함께한 한 장면이 마무리되었다.')
     previous = old.relationships[old.scene.character_id].status
-    current = new.relationships[new.scene.character_id].status
-    if previous != current and current in {'DATING', 'ENGAGED', 'BROKEN_UP'}:
-        cues.append({'DATING': '서로의 마음을 확인한 두 사람은 연인으로 새로운 이야기를 시작했다.', 'ENGAGED': '서로의 뜻을 확인한 약속이 두 사람의 미래로 이어졌다.', 'BROKEN_UP': '두 사람은 연인으로 함께한 시간에 마침표를 찍었다.'}[current])
+    current_relationship = new.relationships[new.scene.character_id].status
+    if previous != current_relationship and current_relationship in {'DATING', 'ENGAGED', 'BROKEN_UP'}:
+        cues.append({'DATING': '서로의 마음을 확인한 두 사람은 연인으로 새로운 이야기를 시작했다.', 'ENGAGED': '서로의 뜻을 확인한 약속이 두 사람의 미래로 이어졌다.', 'BROKEN_UP': '두 사람은 연인으로 함께한 시간에 마침표를 찍었다.'}[current_relationship])
     if b.day != a.day:
         cues.append(f'시간이 흘러 {story_date(b.day)}의 장면으로 이야기가 이어졌다.')
     if old.scene.location_id != new.scene.location_id:
@@ -77,9 +77,9 @@ def transition_cues(old, new, bundle=None):
         cues.append('두 사람의 이야기에 새로운 장이 시작되었다.')
     if intro_text:
         cues.append(intro_text)
-    if bundle and old.story.active_event_id!=current and current:
+    if bundle and old.story.active_event_id!=current_event_id and current_event_id:
         from app.services.final_guidance import route_description
-        event=next((e for e in bundle.events if e.event_id==current),None)
+        event=next((e for e in bundle.events if e.event_id==current_event_id),None)
         route=route_description(new,bundle,event)
         if route:cues.append(route)
     if new.story.ending_id and not old.story.ending_id:

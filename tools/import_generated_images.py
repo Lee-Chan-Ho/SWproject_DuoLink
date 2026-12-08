@@ -5,6 +5,8 @@ approves assets, starts models, copies a database, or changes running servers.
 Manifest: {"assets": [{"file": "...png", "purpose": "CHARACTER", "rules": {...},
 "source": {"run_id": "...", "workflow_sha256": "...", "image_sha256": "...",
 "model_hashes": {...}, "parameters": {...}}}]}.
+External archive sources instead use source_type=EXTERNAL_ARCHIVE,
+provider, archive_sha256, archive_member, and image_sha256.
 Relative image paths resolve against the manifest directory.
 """
 import argparse

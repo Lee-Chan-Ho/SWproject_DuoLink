@@ -34,4 +34,7 @@ def get_ollama_settings():
     timeout = float(os.getenv('DUOLINK_OLLAMA_TIMEOUT', '60'))
     if not model or not 4096 <= context <= 32768 or not 1 <= timeout <= 180:
         raise ValueError('invalid Ollama settings')
-    return {'model': model, 'context': context, 'timeout': timeout}
+    settings = {'model': model, 'context': context, 'timeout': timeout}
+    if os.getenv('DUOLINK_FINAL_VOICE_PYTHON') and os.getenv('DUOLINK_FINAL_VOICE_MODEL'):
+        settings['keep_alive'] = 0
+    return settings

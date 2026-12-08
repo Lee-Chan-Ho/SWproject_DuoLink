@@ -1,6 +1,6 @@
 # 듀오링크 (DuoLink)
 
-> `backend`의 역할 B 개발은 **R6-HOTFIX4에서 종료·동결 승인**됐습니다. 기술 검증과 실제 사용자117턴 HAPPY 도달·저장은 PASS지만 자유 플레이·전체 제품은 PARTIAL, 최종 사용자 품질·출시 승인은 PENDING입니다. A/B 통합 준비 단계이며 최종 출시와 구분합니다. [현재 상태](docs/PROJECT_STATUS.md)를 확인하세요.
+> **2026-12-08: 역할 B 동결본과 역할 A 고정본을 바탕으로 통합 후보 준비 중입니다.** I1.7-R1에서 지정 계약·UI·Narration 보완을 정적으로 완료했고 I1.8 검토 준비 상태입니다. Commit/Push 승인은 별도이며 Git 충돌 해결과 실제 통합 검증은 별개입니다. 전체 제품 **PARTIAL**, 전체 기술 검증·최종 사용자 품질·출시 승인 **PENDING**입니다. 공용 이미지 및 확정 대사 음성 연결은 구현됐지만 통합 실환경 검증 전입니다. 신규 이미지 자동 생성 producer/outbox·최종 recipe·정식 CG binding과 개인화 CG는 미완료입니다. [현재 상태](docs/PROJECT_STATUS.md)
 
 듀오링크는 PC 웹에서 플레이하는 AI 인터랙티브 연애 시뮬레이션입니다. **우리의 마지막 학기**에서 플레이어는 한서윤과 자유롭게 대화하며 팀 프로젝트, 진로 고민, 졸업을 함께 겪습니다. OpenAI API 우선 경로와 별도로 보존한 Ollama 경로에서 생성하는 한국어 대화가 사전에 설계한 이야기와 이어집니다. 두 Provider 사이의 자동 전환은 없습니다.
 
@@ -53,6 +53,8 @@ flowchart LR
     SAVE --> GAME_DB
     API --- MEDIA["미디어 및 음성 API 기반"]
     MEDIA --> MEDIA_DB["별도 미디어 SQLite"]
+    MEDIA --> SHARED["공용 Firestore 이미지 조회"]
+    MEDIA --> VOICE["확정 PLAYER/CHARACTER 음성 · 명시적 opt-in"]
 ```
 
 회상 질문만 처리하는 턴은 Story AI를 호출하지 않습니다. 대화 로그, 상태 버전과 요청 결과는 기록하되 관계 점수나 사건 진행은 바뀌지 않습니다. 기억 질문에 행동이 섞인 경우 행동은 일반 모델·검증 경로를 거칩니다. 두 경로 모두 턴을 SQLite 트랜잭션으로 저장하고 FastAPI가 결과를 웹에 돌려줍니다.
@@ -82,11 +84,11 @@ experiments/      개발 체크포인트
 
 ## 설치 환경과 실행 방법
 
-### 준비
+### 준비와 검증 범위
 
-검증에 사용한 환경은 Windows PowerShell, Python **3.13.2**, Node.js **24.15.0**입니다. 프런트엔드의 Node 지원 범위는 `>=24.15.0 <25`입니다. 아래 S3 로컬 모델 실행에는 별도로 실행 중인 Ollama와 이미 설치된 `qwen3.5:9b` 모델이 필요합니다. 현재 역할 B 동결본은 아래 OpenAI 실행 절을 우선 사용합니다. `ollama list`로 설치된 모델을 확인할 수 있습니다. 로컬 모델은 RTX 3060 12GB에서 검증했으며 최소 요구 사양은 별도로 확인되지 않았습니다.
+기존 검증 환경은 Windows PowerShell, Python **3.13.2**, Node **24.15.0**입니다. Frontend 지원 범위는 `>=24.15.0 <25`이며 Backend는 `backend/uv.lock`, Frontend는 `frontend/package-lock.json`을 기준으로 합니다. 아래는 실제 소스와 정적으로 대조한 실행 예시이며 **이번 I1.6에서 설치·기동·재현하지 않았습니다.** 과거 독립 후보의 실행 결과와 통합 후보의 실행 성공을 혼동하지 마세요. 최소 사양·운영 배포 성공을 새로 보증하지 않습니다.
 
-S3는 기존에 설치된 의존성을 사용했습니다. 아래 명령은 새 전용 환경에서 lock 파일로 의존성을 준비하는 예시이며, S3에서 신규 설치로 재현하지는 않았습니다.
+새 전용 환경에서 의존성을 준비하는 예시입니다. 기존 환경을 임의로 갱신하지 않습니다.
 
 ```powershell
 uv sync --frozen --python 3.13.2 --project backend
@@ -95,101 +97,133 @@ npm ci
 Pop-Location
 ```
 
-### 1. Backend 실행
+이후 예시는 저장소 루트에서 시작합니다. Backend Python과 Node·의존성은 기존 설치를 지정합니다. 새 통합 시험에는 모든 제품 소스와 기존 A/B·사용자 runtime 밖의 **존재하지 않는 새 전용 경로**를 선택하세요. 런처는 기존 runtime을 자동 탐색하지 않습니다. Game DB와 Media DB, assets/voice·temp·캐시는 runtime 아래에 분리됩니다. `.env.example`과 `.env`는 자동 로드되지 않습니다.
 
-저장소 루트에서 실행합니다. `DUOLINK_PYTHON`에는 Backend 의존성이 설치된 Python 실행 파일을 지정합니다. 아래 런처는 격리된 저장 경로를 사용하며 최종 게임 API와 실제 Ollama 모드를 활성화합니다.
+### OpenAI 일반 플레이 — 개발 Bearer 모드
 
-#### 처음 실행할 때 — 새 runtime 만들기
-
-```powershell
-$env:DUOLINK_PYTHON = '<설치된 Backend Python 실행 파일 경로>'
-$env:DUOLINK_RUNTIME = Join-Path $env:LOCALAPPDATA ('DuoLink/play-' + [guid]::NewGuid())
-Write-Output $env:DUOLINK_RUNTIME
-& $env:DUOLINK_PYTHON -B tools/serve_final_story.py --runtime $env:DUOLINK_RUNTIME --port 8000
-```
-
-기존 설치 환경과 별도 runtime을 사용한 런처 기동은 S3에서 검증했습니다. 런처가 저장소 밖의 runtime 디렉터리를 준비합니다. 저장이 시작되면 게임 DB(`game.sqlite3`)와 미디어 DB(`media.sqlite3`)가 그 아래에 분리됩니다. 나중에 이어하기 위해 출력된 경로를 기록하세요.
-
-#### 이어서 실행할 때 — 기존 runtime 사용하기
+기존 `start_openai_story.ps1`은 `openai_play.py`를 통해 Backend와 runtime 복사 React를 실행합니다. API 키가 환경에 없으면 PowerShell 숨김 입력으로 받으며 파일에 저장하지 않습니다. 키를 채팅·소스·명령행·로그·Frontend에 넣지 마세요.
 
 ```powershell
-$env:DUOLINK_PYTHON = '<설치된 Backend Python 실행 파일 경로>'
-$env:DUOLINK_RUNTIME = '<처음 실행 시 기록한 플레이용 runtime 디렉터리>'
-if (-not (Test-Path -LiteralPath (Join-Path $env:DUOLINK_RUNTIME 'game.sqlite3') -PathType Leaf)) {
-    throw '이 경로에 기존 게임 저장 파일이 없습니다.'
-}
-& $env:DUOLINK_PYTHON -B tools/serve_final_story.py --runtime $env:DUOLINK_RUNTIME --port 8000
-```
-
-`--runtime`에는 이전 플레이의 디렉터리를 넣습니다. 기존 사용자 DB 파일을 직접 지정하지 마세요. Backend를 다시 실행한 뒤 Frontend도 같은 주소에서 열고, 게임 세션 정보가 남아 있는 브라우저 탭에서 이어합니다. 일반 대화와 행동 턴은 실제 Ollama를 사용하며 호출 실패 시 모의 응답으로 전환하지 않습니다. 팀 검증의 GPU 사용 절차는 [AGENTS.md](AGENTS.md)를 따릅니다.
-
-### 2. Frontend 실행
-
-별도 PowerShell을 저장소 루트에서 열고 실행합니다. S3 브라우저 시험에서 사용한 로컬 Vite 실행 방식입니다.
-
-```powershell
-Set-Location frontend
-$env:DUOLINK_NODE = '<설치된 Node.js 실행 파일 경로>'
-$env:VITE_GAME_API_MODE = 'backend'
-$env:DUOLINK_API_TARGET = 'http://127.0.0.1:8000'
-Remove-Item Env:VITE_AUTH_MODE -ErrorAction SilentlyContinue
-& $env:DUOLINK_NODE node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort
-```
-
-[최종 게임 열기](http://127.0.0.1:5173/)에서 이름을 입력하고 게임을 시작하세요. [개발용 데모 열기](http://127.0.0.1:5173/?scenario=director_demo)로 기존 데모도 실행할 수 있습니다. 이어하기는 같은 runtime과 세션 정보가 남아 있는 브라우저 탭을 사용합니다. 새 탭에서 세션을 자동으로 가져오거나 계정에 영구 저장하는 기능은 후속 범위입니다. 서버는 각각 실행한 PowerShell에서 `Ctrl+C`로 종료합니다.
-
-## 개발 현황과 검증 결과
-
-### 역할 B 동결본 — OpenAI 실행
-
-역할 B 단독 개발은 R6-HOTFIX4에서 종료됐고 사용자가 backend 보존·Commit/Push를 승인했습니다. **Backend1,892개, Frontend271개·타입 검사·빌드 PASS**를 제품 소스 동일성 확인 후 재사용합니다. 실제 사용자는 최초 R6부터 HOTFIX4까지 같은 세션을 이어117턴 HAPPY에 도달했고 E01–E18·약혼·엔딩·대화·Narration 저장을 확인했습니다. HOTFIX4 단일 후보로 처음부터 완주한 시험은 아닙니다. 이전 cycle42의 NORMAL26/BAD19는 역사적 성공이며 최신 후보의 새 완주로 계산하지 않습니다. 현재 엔딩 화면 재접속·종료 후 차단의 새 브라우저 검증도 수행하지 않았습니다. 자유 플레이·전체 제품은 **PARTIAL**, 최종 사용자 품질·출시 승인은 **PENDING**입니다. 정확한 결과는 [현재 상태](docs/PROJECT_STATUS.md)를 확인하세요.
-
-기존 Backend Python·Node·Frontend 의존성이 설치된 환경에서 저장소 루트의 PowerShell로 실행합니다. 런처는 기존 설치를 참조하며 설치·모델 다운로드를 하지 않습니다. 다른 환경에서는 `-PythonExe`, `-NodeExe`, `-Dependencies`에 기존 설치 경로를 지정합니다.
-
-```powershell
-# 최초 실행: 새 수동 플레이 runtime 생성, API 키는 숨김 입력
+# 최초 실행: 새 runtime을 생성합니다. 표시된 경로를 기록하세요.
 .\tools\start_openai_story.ps1 -DebugTurns
 
-# 이어하기: 이전 실행에서 표시된 runtime과 같은 브라우저 탭 사용
+# 다른 설치 위치: 기존 실행 파일과 node_modules 경로만 지정합니다.
+.\tools\start_openai_story.ps1 -PythonExe '<기존 Python 실행 파일>' -NodeExe '<기존 Node 실행 파일>' -Dependencies '<기존 frontend node_modules>' -DebugTurns
+```
+
+일반 Backend 기본 주소는 `http://127.0.0.1:8000`, 웹은 `http://127.0.0.1:5173/`이며 실제 READY 출력을 우선합니다. 설치·모델 다운로드·유료 인증 시험을 startup에 추가하지 않았습니다. 일반 대화·보완·추천과 외부 안전성 검사에는 실제 API 전송 및 비용이 발생할 수 있으므로 승인 범위에서 사용합니다. OpenAI 우선 실행이며 실패 시 Mock/Ollama로 자동 전환하지 않습니다. 추천은 현재 세션의 읽기 전용 availability 확인이 성공한 경우에만 버튼을 표시합니다. 확인 실패·미지원 때도 자유 채팅은 유지합니다. 명시적으로 요청하고 선택·수정 후 직접 전송합니다.
+
+기존 플레이 **이어하기**는 신규 검증과 구분합니다.
+
+```powershell
 .\tools\start_openai_story.ps1 -Runtime '<이전 OpenAI 플레이 runtime>' -DebugTurns
 ```
 
-기본 Backend는 `http://127.0.0.1:8000`, React는 `http://127.0.0.1:5173/`입니다. 실제 READY 출력을 우선하세요. 일반 대화와 추천 요청에는 실제 API 비용이 발생합니다. 키는 Backend 프로세스에만 전달하고 채팅·소스·Git·Frontend·로그에 넣지 않습니다. 서버 시작 자체로 유료 인증 시험이나 모델 호출을 하지 않으며 Mock 또는 Ollama로 자동 전환하지 않습니다.
+이 supervisor의 게임 저장은 표시된 경로의 `runtime/game.sqlite3`, 미디어 저장은 `runtime/media.sqlite3`입니다. 기존 UI 복사본이 제품과 다르면 런처가 거절하며 DB를 덮어쓰지 않습니다. 같은 주소·브라우저 탭에서 정상 이어하기와 동일 미확정 요청 복구를 사용합니다. 일반 Bearer 모드는 Firebase 계정 저장과 별개입니다. `Ctrl+C` 또는 이 runtime의 `stop.request`는 이 런처가 시작한 소유 서버만 종료합니다. 재실행 전 기존 `stop.request`가 남았는지 확인하세요. 컴퓨터를 끄면 서버는 종료되며 저장된 DB는 유지되지만 탭 세션 정보는 브라우저 정책에 따릅니다.
 
-최근 이력은 기본 12턴이고 확정된 역할·주제·공개 정보·약속은 별도 문맥으로 유지합니다. OpenAI 기본 context16384/output2048/timeout60초를 사용합니다. 명확한 직접 회상은 GPT를 호출하지 않으며, 일반 턴은 기본1회·필요한 대사 보완을 포함해 최대2회입니다. 모델 보완의 새 action은 상태에 적용하지 않습니다. `store=false`를 사용하고 세션 토큰·DB 전체·환경변수는 모델에 전달하지 않습니다.
+`-DebugTurns`는 비공개 턴 로그를 활성화합니다. 입력·대사·상태·usage가 포함될 수 있으므로 runtime과 로그를 Git에 올리지 마세요. 기본 모델은 `gpt-6.1-terra`/low·context16384·output2048·timeout60초·history12이며 `store=False`를 유지합니다. 직접 Memory 회상은 생성 모델을 건너뛰며 혼합 행동은 정상 검증 경로를 사용합니다. 일반 턴 기본1회·필요한 대사 보완 최대1회이고 보완의 새 행동을 재적용하지 않습니다. 과거 Vite 비정상 종료와 별도 정적 proxy 시험 기록은 보존하지만 제품 런처가 production 서버로 변경된 것은 아닙니다.
 
-진단을 켜면 runtime의 턴 로그에 합성/사용자 입력·대사·상태·usage가 기록될 수 있으므로 비공개로 보관하세요. 기존 사용자 runtime을 새 자동 검증에 재사용하지 않습니다. 새로고침 후 같은 탭의 이어하기를 사용하고, 미확정 요청은 동일 요청 복구로 확인합니다. Firebase 계정 기반 영구 저장은 후속 범위입니다. `Ctrl+C`는 이 런처가 시작한 서버만 정상 종료합니다.
+### Firebase 시연
 
-이번 R6 검증에서는 Vite 개발 프로세스의 비정상 종료를 보존한 뒤, 같은 React 소스를 production build와 격리 정적 proxy로 시험했습니다. 제품 런처가 정적 실행으로 바뀐 것은 아닙니다. 동일한 개발 서버 오류가 사용자 환경에서도 발생하면 로그를 보존해 추가 진단해야 합니다. 설치·의존성·사용자 프로그램을 임의로 변경하지 않습니다.
+일반 Bearer supervisor와 별도로 통합 Backend·Frontend를 실행합니다. 현재 공개 Firebase web project와 실제 서버 project가 일치해야 합니다. 공개 설정을 임의로 교체하지 마세요. 서비스 계정·OpenAI 키·음성 모델은 서버에만 두며 아래 placeholder를 기존 설치 위치로 바꿉니다. 실제 서비스·GPU·음성 실행은 별도 승인 후 수행합니다.
 
-**S3는 `integration/duolink`에 반영됐으며 PR #1로 develop에 병합됐습니다.** 아래는 S3 당시 결과이며 현재 역할 B 동결본의 검증과 구분합니다.
+```powershell
+$env:DUOLINK_PYTHON = '<기존 Backend Python 실행 파일>'
+$env:DUOLINK_RUNTIME = Join-Path $env:LOCALAPPDATA ('DuoLink/integration-' + [guid]::NewGuid())
+$env:DUOLINK_FIREBASE_PROJECT_ID = '<Frontend 공개 설정과 같은 project ID>'
+$env:GOOGLE_APPLICATION_CREDENTIALS = '<저장소 밖 Firebase 서비스 계정 JSON>'
+$env:DUOLINK_STORY_ARTWORK_PROJECT = $env:DUOLINK_FIREBASE_PROJECT_ID
+$env:DUOLINK_STORY_ARTWORK_KEY = '<저장소 밖 artwork 서비스 계정 JSON>'
+$env:DUOLINK_FINAL_VOICE_PYTHON = '<기존 음성 엔진 Python>'
+$env:DUOLINK_FINAL_VOICE_MODEL = '<기존 Qwen3-TTS Base 디렉터리>'
+$env:DUOLINK_FINAL_VOICE_ADAPTER = '<기존 V1 adapter.safetensors>'
+$env:DUOLINK_FINAL_HEROINE_PROFILE = '<기존 V2 model.json>'
+& $env:DUOLINK_PYTHON -B tools/serve_final_story.py --runtime $env:DUOLINK_RUNTIME --story-provider openai --openai-key-file '<저장소 밖 OpenAI 키 파일>' --firebase-game --story-artwork --local-voice --port 8014 --debug-turns
+```
 
-| 검증 | S3 결과 |
+키 파일 대신 Backend 환경의 `OPENAI_API_KEY`를 숨김 입력으로 설정하고 `--openai-key-file`을 생략할 수 있습니다. 파일을 명시하면 환경 키보다 우선하며 파일 오류 시 환경 키로 대체하지 않습니다. Provider 선택은 명시 CLI → 키 파일이면 OpenAI → 환경 → 호환용 Ollama 순서입니다. 모델 CLI → 환경 → B 기본값 순서이며 잘못된 조합·환경 Provider·Moderation은 설정 오류입니다.
+
+`--signup-policy signup-ko-v2`는 `--firebase-game`과 함께 지정하는 **별도 명시적 가입 활성화 옵션**입니다. 기존 개인정보 필수 동의·업데이트 선택 동의·수신 해지 기능을 유지합니다. 이미지나 음성이 필요 없으면 각각 `--story-artwork`, `--local-voice`와 해당 설정을 생략합니다. `--story-artwork`는 공용 이미지 조회이며 신규 생성 worker를 시작하지 않고 `DUOLINK_GENERATION=0`을 유지합니다. `--local-voice`는 기존 자산만 사용하고 캐시는 새 runtime 안에 둡니다.
+
+별도 PowerShell을 저장소 루트에서 열고, 같은 새 runtime 안에 Frontend와 상대 경로가 참조하는 contracts를 복사합니다. 기존 의존성은 junction으로 참조하고 cache/build는 runtime으로 지정합니다. 아래 경로의 web 복사본은 새 경로여야 하며 기존 사용자 복사본을 덮어쓰지 않습니다.
+
+```powershell
+$source = (Get-Location).Path
+$env:DUOLINK_RUNTIME = '<Backend에서 기록한 새 runtime>'
+$env:DUOLINK_NODE = '<기존 Node 실행 파일>'
+$dependencies = (Resolve-Path -LiteralPath '<기존 frontend node_modules>').Path
+$web = Join-Path $env:DUOLINK_RUNTIME 'web'
+if (Test-Path -LiteralPath $web) { throw '기존 web 경로 대신 새 검증 경로를 사용하세요.' }
+$ui = Join-Path $web 'frontend'
+New-Item -ItemType Directory -Path $ui | Out-Null
+Get-ChildItem -LiteralPath (Join-Path $source 'frontend') | Where-Object { $_.Name -notin @('node_modules','dist','coverage','test-results') -and -not $_.Name.StartsWith('.') } | Copy-Item -Destination $ui -Recurse
+Copy-Item -LiteralPath (Join-Path $source 'contracts') -Destination (Join-Path $web 'contracts') -Recurse
+New-Item -ItemType Junction -Path (Join-Path $ui 'node_modules') -Target $dependencies | Out-Null
+@'
+import {defineConfig} from 'vite';
+import react from '@vitejs/plugin-react';
+export default defineConfig({plugins:[react()],cacheDir:'../vite-cache',server:{host:'127.0.0.1',port:5186,strictPort:true,proxy:{'/api':{target:process.env.DUOLINK_API_TARGET,changeOrigin:false}}},build:{outDir:'../build'}});
+'@ | Set-Content -LiteralPath (Join-Path $ui 'integration-vite.config.mjs') -Encoding utf8
+Set-Location $ui
+$env:VITE_GAME_API_MODE = 'firebase-final'
+$env:VITE_STORY_NARRATION = '1'
+$env:DUOLINK_API_TARGET = 'http://127.0.0.1:8014'
+& $env:DUOLINK_NODE node_modules/vite/bin/vite.js --config integration-vite.config.mjs --configLoader native
+```
+
+`http://127.0.0.1:5186/login`에서 로그인하고 `/game`으로 진행합니다. 가입 옵션을 활성화한 경우 `/signup`을 사용합니다. 기존 Vite의 loopback·`changeOrigin:false`·strictPort를 runtime 설정에도 유지하며 제품의 vite.config.ts를 변경하지 않습니다. 위 예시를 이번 단계에 실행하지 않았습니다. Firebase 로그아웃·UID별 소유권·저장과 서버 project 일치는 통합 실환경에서 확인해야 합니다.
+
+명시적 Firebase **이어하기**는 같은 서버 설정으로 위 명령의 runtime만 기록한 기존 플레이 runtime으로 지정하고 같은 계정으로 로그인합니다. 새 통합 시험에 그 runtime을 재사용하지 않습니다. 직접 실행한 각 서버는 해당 창에서 `Ctrl+C`로 종료하며 다른 프로그램을 종료하지 않습니다.
+
+### Ollama 예비 실행
+
+기존 Ollama와 설치된 `qwen3.5:9b`를 사용합니다. GPU 시작 직전 [승인 규칙](AGENTS.md)을 따르고 모델을 다운로드하지 않습니다. OpenAI 오류 시 자동으로 실행되는 경로가 아닙니다.
+
+```powershell
+$env:DUOLINK_PYTHON = '<기존 Backend Python 실행 파일>'
+$env:DUOLINK_RUNTIME = Join-Path $env:LOCALAPPDATA ('DuoLink/ollama-' + [guid]::NewGuid())
+& $env:DUOLINK_PYTHON -B tools/serve_final_story.py --runtime $env:DUOLINK_RUNTIME --story-provider ollama --ollama-model qwen3.5:9b --port 8000
+```
+
+Frontend는 `VITE_GAME_API_MODE=backend`, `VITE_STORY_NARRATION=1`, `DUOLINK_API_TARGET=http://127.0.0.1:8000`으로 별도 실행합니다. 기본 웹에서 최종 게임을, `/?scenario=director_demo`에서 기존 짧은 검증용 데모를 엽니다. 전체 시나리오와 데모를 혼동하지 않습니다. DB가 있는 runtime을 명시한 정상 이어하기는 같은 모드·탭에서만 수행합니다. S3의 RTX3060 12GB 측정은 역사적 환경이며 최소 요구 사양은 미확정입니다.
+
+### Mock 미리보기
+
+```powershell
+& $env:DUOLINK_PYTHON -B tools/serve_final_story.py --runtime '<새 소스 외부 미리보기 runtime>' --mock-story --port 8013
+```
+
+Frontend는 일반 화면 확인에 `VITE_GAME_API_MODE=backend`, A 로컬 테스트 로그인 화면 확인에 `unified-preview`를 사용할 수 있으며 `VITE_STORY_NARRATION=1`, API target은 `http://127.0.0.1:8013`입니다. loopback을 사용합니다. 이는 명시적 제한 UI preview이며 실제 GPT/GPU 검증이나 `duolink_final` 전체 완주 기능이 아닙니다. Mock과 명시적 OpenAI 옵션은 함께 사용할 수 없습니다. 과거 A의 저장소 내부 데모 runtime 재사용 안내는 현재 새 통합 실행 규칙에 적용하지 않습니다.
+
+## 추천 사용 가능 여부와 요청 시간
+
+추천 router는 opt-in이며 GET/POST를 함께 등록합니다. `GET /api/sessions/{session_id}/suggestions`는 기존 세션 인증으로 사용 가능 여부만 읽으며 모델·추천 cache/예산·게임 상태를 변경하지 않습니다. 추천 생성은 사용자가 요청한 POST에만 발생합니다. 서버의 SuggestionService는 기본 lifespan에서도 초기화되며 route 등록과 별개입니다.
+
+Mock/Ollama 등 미지원 모드나 확인 실패에는 추천 버튼을 표시하지 않습니다. 이전 계정/API의 늦은 확인·생성 응답은 폐기하며 새 대화 턴마다 GET을 반복하지 않습니다. available은 잔여 예산·동시 요청·생성 성공 보장이 아닙니다.
+
+추천 POST의 client timeout은 유한350초이며 일반 GET·프로필·LOG는15초, 기존 turn timeout은 별도입니다. 서버 OpenAI 기본60초/최대300초와 출력 안전성 검사·인증 여유를 고려한 client 정책이며 전체 처리시간 보장이 아닙니다. client 중단으로 이미 시작된 서버 작업이 취소된다고 보장하지 않습니다. 재확인은 기존 request_id를 사용하고 자동 재생성을 하지 않습니다.
+
+Narration의 후속 사건 경로 안내 변수 오류를 수정했으며 실제 이동·관계·사건 승인은 기존 서버 규칙을 유지합니다. 새 API·UI·timeout·Narration 회귀는 작성·정적 검사만 완료했고 실제 통합 실행은 아직 하지 않았습니다.
+
+## 개발 현황과 검증 결과
+
+| 구분 | 독립 후보의 역사적 결과·현재 제한 |
 | --- | --- |
-| Backend | 최종 Memory 보완에서 **961개 통과**. 기존 시험 928개를 포함하고 신규 시험 33개를 추가 |
-| Frontend | 앞선 보완에서 **255개 통과**. 최종 릴리스는 Frontend 파일 동일성을 확인해 시험·TypeScript·빌드 결과 재사용 |
-| 실제 Ollama와 게임 API | S3의 앞선 검증에서 정상 HTTP 턴으로 NORMAL 30턴, BAD 23턴, HAPPY 60턴 완주 |
-| 실제 React와 Ollama | 브라우저 입력으로 같은 세션에서 HAPPY 73턴 완주. Memory 보완 후에는 같은 세션의 59턴 체크포인트에서 후반 22턴과 HAPPY 종료를 다시 검증 |
+| B HOTFIX4 | Backend1,892·Frontend271·타입/빌드 PASS 기록. 현재 통합 후보에서 새로 실행한 결과 아님 |
+| B 사용자 HAPPY | R6부터 HOTFIX4까지 같은 세션117턴, E01–E18·약혼·엔딩·대화·Narration 저장. 여러 후보의 연속 플레이로 최신 단일 후보의 처음부터 완주가 아님 |
+| B 이전 NORMAL/BAD | cycle42 NORMAL26/BAD19 등 역사적 성공. 최신 HOTFIX4/통합 후보의 재완주는 미검증 |
+| A 고정 시연본 | Frontend271·타입/빌드, 관련 Backend44와 비공개 표시1, 이전 통합30 등의 독립 기록. B 시험과 합산하지 않음 |
+| I1.1–I1.6 | 충돌 해결·지정 코드/문서/시험 호환성과 정적 검사. 통합 전체 회귀·타입/빌드·브라우저·외부 서비스 NOT RUN |
 
-Image Manager와 자산 승인 기능, ComfyUI 계약, Firebase 로그인 화면, Voice API와 worker 기반이 있습니다. 최종 게임의 장면은 현재 임시 표시를 사용합니다. 승인 이미지와 실제 음성의 연결, Firebase 계정과 게임 세션 소유권 연결, 운영 서비스 검증은 후속 범위입니다. 자세한 검증과 판정 이력은 [현재 상태](docs/PROJECT_STATUS.md)와 [개발 이력](docs/DEVELOPMENT_HISTORY.md)에 기록합니다.
+**S3는 `integration/duolink`에 반영됐고 PR #1로 develop에 병합됐습니다.** 당시 Backend961개, Frontend255개와 파일 동일성에 따른 타입·빌드 재사용, Ollama API NORMAL30/BAD23/HAPPY60턴 및 React HAPPY73턴/Memory 보완59턴 체크포인트 이후22턴 검증은 역사적 기록입니다. S3 전체 PASS/대사 자연스러움 PARTIAL, 이후 R5 자유 진행 FAIL과 R6/HOTFIX 사용자 정체를 그대로 보존합니다. [현재 상태](docs/PROJECT_STATUS.md) · [개발 이력](docs/DEVELOPMENT_HISTORY.md)
+
+Narration은 승인된 활동·이동·장면의 별도 기록이며 기존 PLAYER/CHARACTER 메시지와 분리됩니다. 동적 Narration은 TTS 대상이 아닙니다. PLAYER/CHARACTER는 사용자 설정·확정 대사 조건에 따라 각 음성을 사용하고 새 게임의 정적 오프닝 WAV는 이어하기에서 생략됩니다. 공용 이미지 조회·확정 대사 음성·Firebase UID 저장은 A 및 통합 코드에 구현됐지만 실제 통합 서비스 검증 전입니다. ‘임시 장면만 사용’과 ‘Firebase/음성 전부 미구현’은 과거 S3/B 독립 범위의 설명입니다.
+
+미래 합의·청혼의 표현 의존성, 미래 의사의 회상 오분류, 일부 이동·일반 사건의 반복 입력과 NPC 대사/승인 불일치가 남습니다. Moderation은 과잉 차단 가능성이 있으며 공식 등급분류나 모든 공격 방어를 보증하지 않습니다. 기본/opt-in API 개수의 역사적 수치는 관리 문서에 남기고 신규 계정·이미지·음성 통합 surface는 실제 회귀에서 확인합니다.
 
 ## 향후 개발 계획
 
-S4 이후 역할·주제·일정·활동·Memory·Narration·이동 및 사건 검증을 보완하고 HOTFIX4에서 역할 B 개발을 동결했습니다. 실제 HAPPY 도달에도 미래 합의·청혼의 특정 표현 의존성, 미래 의사의 회상 오분류, 일부 이동·일반 사건의 반복 입력, NPC 수락 대사와 실제 승인 상태의 불일치가 남습니다. S3 기술 검증과 과거 실패 이력을 보존하며 최신 NORMAL/BAD·단일 후보 전체 자유 플레이 및 최종 사용자 품질 승인은 미완료입니다.
-
-다음은 별도 승인된 A/B 통합입니다. 향후 `integration/final`에서 역할 A 최종 frontend와 Narration·LOG·CHARACTER TTS·Firebase 소유권·이미지/CG 계약 및 실제 실행을 확인할 예정입니다. 이번 backend 동결에서 통합·PR·병합이나 HOTFIX5를 자동 시작하지 않습니다.
-
-기존 후속 계획에는 D2/D3 이미지 생성 환경 검증, 9.5 최종 게임 이미지 연동, 9.6 인증·음성 연동, 10 최종 검증과 제출이 포함됩니다. [개발 계획](docs/DEVELOPMENT_PLAN.md)
-
-### 역할 B 동결본의 추천·Narration·안전성
-
-입력창 왼쪽 `+`로 추천 대사 3개를 요청하고 새로고침·선택·수정한 뒤 직접 보냅니다. 추천 생성이나 선택만으로 LOG·Memory·점수·state_version은 변하지 않습니다. 캐시·동시 요청·오래된 응답 폐기 및 생성 한도를 유지합니다. 이 한도는 API 계정의 청구 한도가 아닙니다.
-
-현재 후보는 캐릭터 대사와 별도로 승인된 활동·이동·주요 장면의 상황 묘사를 표시합니다. LOG와 이어하기는 서버 순서를 보존하고 캐릭터 TTS에는 CHARACTER 대사만 전달합니다. 실제 Narration 음성이나 이미지·CG 통합을 완료한 것은 아닙니다.
-
-기본 API39개, final opt-in41개, 추천 opt-in42개를 유지하고 `DUOLINK_NARRATION=1`이면 인증된 timeline 조회가 추가됩니다. 웹은 `VITE_STORY_NARRATION=1`로 이를 사용하며 OpenAI 런처가 두 설정을 전달합니다. 이전 PLAYER/CHARACTER 메시지 계약은 유지합니다. 실제 사용자 DB migration은 이번 개발에서 수행하지 않았습니다.
-
-Moderation 장애 시 미검증 출력과 연결 상태를 저장하지 않습니다. 로컬 필터·실제 Moderation은 별도 경로이며 정상 대화 과잉 차단 가능성이 남아 있습니다. 공식 등급분류나 모든 공격 방어를 보장하지 않습니다. 역할 A 이미지·음성·Firebase의 독립 생성/인증 경계는 후속 통합 검증 대상입니다.
+I1.7 후보 검토 → 별도 승인 I1.8 genuine merge commit/push → I2 새 격리 CPU 전체 회귀 및 별도 승인 실제 서비스 → I3 develop PR·팀원 검증 순서입니다. 신규 생성 producer/outbox·최종 recipe·CG binding은 보류 중이며 개인화 CG는 미구현입니다. 전체 I1.5 및 제품은 PARTIAL입니다. D2/D3·9.5·9.6·10, 추가 유료 실행·GPU·통합·출시를 자동 착수하지 않습니다. [개발 계획](docs/DEVELOPMENT_PLAN.md)
 
 ## 팀과 역할 분담
 
@@ -202,9 +236,6 @@ Moderation 장애 시 미검증 출력과 연결 상태를 저장하지 않습�
 - [개발 작업 규칙](AGENTS.md) · [Backend 실행과 검증](backend/README.md) · [로컬 게임 연결](docs/FRONTEND_BACKEND_LOCAL.md) · [통합 인계](docs/INTEGRATION_HANDOFF.md)
 - [게임 API](docs/API_CONTRACT.md) · [장면 계약](contracts/scene.md) · [미디어 API](contracts/media-api.md) · [음성 API](contracts/voice-api.md) · [음성 엔진](voice-engine/README.md)
 
-### 최신 개발 후보 확인
-
-R4의 실제 세 엔딩 성공과 R5의 자유 진행 실패를 역사적 기록으로 보존합니다. R6의 최종 판정은 새 후보 자체의 실제 검증 결과로 구분하며 사용자 직접 플레이 승인은 별도입니다. 현재 시험 결과, 대화 품질 제한과 후속 범위는 [PROJECT_STATUS](docs/PROJECT_STATUS.md)의 최신 후보 항목을 확인하세요. 과거 단계의 미실행 표기는 해당 시점의 기록입니다.
 
 ### 공략 없는 플레이 기록 준비
 
@@ -215,3 +246,5 @@ R4의 실제 세 엔딩 성공과 R5의 자유 진행 실패를 역사적 기록
 ```
 
 새 경로를 사용하며 기존 출력은 덮어쓰지 않습니다. 이 도구는 서버·브라우저·Mock 게임을 실행하지 않고 키도 받지 않습니다. 실제 게임 실행과 유료 전송은 별도 승인 이후 기존 OpenAI 런처로 시작합니다. 기록자에게는 일반 화면과 대화만 제공하고 내부 사건 조건이나 성공 스크립트를 주지 않습니다. `--record`는 사용자에게 보인 입력·대사를 직접 기록하는 로컬 일지 기능입니다.
+
+A의 이미지 인계는 [시나리오 이미지 인계](docs/a-story-artwork-handoff.md), 음성 준비는 [독립 음성 엔진](voice-engine/README.md)을 참고합니다. 기존 인계서의 독립 실행 예시보다 이 README의 통합 runtime·설정 규칙을 우선합니다.

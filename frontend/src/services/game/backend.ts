@@ -7,13 +7,14 @@ import { BackendSessionStorage } from './backendSessionStorage';
 import { backendMessage, backendSnapshot } from './backendSnapshotMapper';
 
 function tabStorage() { try { return globalThis.sessionStorage; } catch { return undefined; } }
+const recommendationTimeout = 350_000;
 const retryable = new Set(['STORY_AI_INVALID_RESPONSE', 'STORY_AI_UNAVAILABLE', 'DATABASE_ERROR']);
 export class BackendGameApi implements GameApi {
   readonly mode = 'backend' as const;
   private creating = false;
   protected readonly archive: BackendSessionStorage;
   // Two bounded 180s model calls (including one repair) + transport margin.
-  constructor(private readonly fetcher: typeof fetch = fetch, storage = tabStorage(), private readonly turnTimeout = 370_000) {
+  constructor(protected readonly fetcher: typeof fetch = fetch, storage = tabStorage(), private readonly turnTimeout = 370_000) {
     this.archive = new BackendSessionStorage(storage);
     if (!Number.isFinite(turnTimeout) || turnTimeout <= 0 || turnTimeout > 370_000) throw new Error('Invalid turn timeout');
   }
@@ -32,9 +33,11 @@ export class BackendGameApi implements GameApi {
     if (sessionId) headers.Authorization = 'Bearer ' + this.archive.read(sessionId).session_token;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     let response: Response;
+    const timeout = path.endsWith('/turns') ? this.turnTimeout
+      : method.toUpperCase() === 'POST' && path.endsWith('/suggestions') ? recommendationTimeout : 15_000;
     try {
       response = await this.fetcher.call(globalThis, '/api' + path, { method, headers,
-        credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(path.endsWith('/turns') ? this.turnTimeout : 15_000),
+        credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(timeout),
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     } catch { throw new GameApiError('NETWORK_UNCONFIRMED', '서버 응답을 확인하지 못했습니다.', true); }
     let value: unknown;

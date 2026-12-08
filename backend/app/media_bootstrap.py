@@ -44,6 +44,7 @@ class Settings:
     voice_enabled: bool = False
     voice_engine_configured: bool = False
     voice_directory: Path | None = None
+    firebase_signup_policy: str | None = None
 
     def __post_init__(self):
         if self.reviewer_token and self.internal_token and secrets.compare_digest(self.reviewer_token.encode(),self.internal_token.encode()):
@@ -65,12 +66,16 @@ class Settings:
             firebase_project_id=os.getenv('DUOLINK_FIREBASE_PROJECT_ID') if os.getenv('DUOLINK_FIREBASE_AUTH')=='1' else None,
             voice_enabled=os.getenv('DUOLINK_VOICE')=='1',
             voice_engine_configured=os.getenv('DUOLINK_VOICE_ENGINE_CONFIGURED')=='1',
+            firebase_signup_policy=os.getenv('DUOLINK_FIREBASE_SIGNUP_POLICY') or None,
             voice_directory=Path(os.environ['DUOLINK_VOICE_DIRECTORY']) if os.getenv('DUOLINK_VOICE_DIRECTORY') else None,
         )
 
 
 def create_app(settings: Settings | None = None, *, ollama_responder: Responder | None = None, session_verifier:SessionVerifier|None=None, allow_development_voice:bool=False) -> FastAPI:
     settings = settings or Settings.from_environment()
+    from app.media_api.firebase_signup import POLICY_VERSION, signup_router
+    if settings.firebase_signup_policy is not None and settings.firebase_signup_policy != POLICY_VERSION:
+        raise ValueError('Unrecognized Firebase signup policy version')
     bridge = OllamaBridge(settings.ollama_model, ollama_responder) if settings.dev_ollama else None
 
     @asynccontextmanager
@@ -79,7 +84,10 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
             if bridge:
                 cleanup.push_async_callback(bridge.close)
             application.state.repository = MediaRepository(settings.database_path, journal_mode=settings.journal_mode)
+            application.state.assets = AssetStore(application.state.repository, settings.asset_directory or settings.database_path.parent/'assets')
             application.state.session_verifier=session_verifier
+            application.state.signup_gateway = None
+            application.state.firebase_gateway = None
             if settings.voice_enabled:
                 from app.voice.repository import VoiceRepository
                 application.state.voice=VoiceRepository(application.state.repository, settings.voice_directory or settings.database_path.parent/'voice')
@@ -88,9 +96,11 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
                 firebase=FirebaseGateway(settings.firebase_project_id,application.state.repository)
                 cleanup.callback(firebase.close)
                 application.state.session_verifier=firebase.verifier
+                application.state.firebase_gateway = firebase
+                if settings.firebase_signup_policy == POLICY_VERSION:
+                    application.state.signup_gateway = firebase
             if settings.generation_enabled:
                 application.state.generation_queue=GenerationQueue(application.state.repository)
-                application.state.assets=AssetStore(application.state.repository,settings.asset_directory or settings.database_path.parent/'assets')
                 application.state.composer=SceneComposer(application.state.repository,WorkflowRegistry(),application.state.assets)
                 application.state.reviews=ReviewService(application.state.repository,application.state.assets,application.state.generation_queue)
                 application.state.asset_queries=AssetQueries(application.state.repository,application.state.assets)
@@ -105,8 +115,15 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
 
     app = FastAPI(title="DUOLINK A media foundation", version="0.1.0", lifespan=lifespan)
 
+    app.include_router(signup_router)
+
     @app.middleware('http')
     async def private_browser_cache(request:Request,call_next):
+        if request.url.path == '/api/auth/signup' and request.method == 'POST':
+            try: size = int(request.headers.get('content-length', '-1'))
+            except ValueError: size = -1
+            if not 1 <= size <= 1024:
+                return JSONResponse(status_code=413, content={'code':'SIGNUP_REQUEST_BYTES_LIMIT'}, headers={'Cache-Control':'private, no-store'})
         response=await call_next(request)
         if request.url.path=='/api/assets' or request.url.path.startswith(('/api/assets/','/api/admin/media/','/api/auth/','/api/media-review/','/api/voice/')):
             response.headers['Cache-Control']='private, no-store'
@@ -233,6 +250,22 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
     def browser_session(actor=Depends(browser_actor)):
         role='ADMIN' if 'media:admin' in actor.capabilities else 'REVIEWER' if 'media:review' in actor.capabilities else 'USER'
         return {'uid':actor.principal_id,'role':role,'expires_at':actor.expires_at}
+
+    @app.get('/api/auth/updates')
+    def updates_status(request: Request, actor=Depends(browser_actor)):
+        gateway = request.app.state.firebase_gateway
+        if gateway is None: raise RepositoryError('FIREBASE_UNAVAILABLE', 503)
+        return {'subscribed': gateway.updates_subscription(actor.principal_id)}
+
+    @app.delete('/api/auth/updates')
+    def stop_updates(request: Request, actor=Depends(browser_actor)):
+        origin = f"{request.url.scheme}://{request.headers.get('host', '')}"
+        if request.headers.get('origin') != origin or request.headers.get('sec-fetch-site') in ('cross-site', 'same-site'):
+            raise RepositoryError('UPDATES_ORIGIN_FORBIDDEN', 403)
+        gateway = request.app.state.firebase_gateway
+        if gateway is None: raise RepositoryError('FIREBASE_UNAVAILABLE', 503)
+        gateway.remove_updates_subscription(actor.principal_id)
+        return {'subscribed': False}
 
     async def browser_reviewer(request:Request):
         actor=await MediaAccess(request.app.state.repository,request.app.state.session_verifier).session(request,capability='media:review')

@@ -3,7 +3,7 @@ import hashlib
 import io
 import re
 from typing import Annotated, Literal
-from pydantic import Field
+from pydantic import Field, TypeAdapter
 from PIL import Image
 from app.image_manager.file_guard import asset_guard
 from app.image_manager.repository import RepositoryError,canonical,digest
@@ -18,6 +18,18 @@ class GeneratedImageSource(ContractModel):
     image_sha256: Digest
     model_hashes: Annotated[dict[str, Digest], Field(min_length=1, max_length=16)]
     parameters: dict
+
+
+class ExternalImageSource(ContractModel):
+    """Evidence for an externally generated PNG delivered in an archive."""
+    source_type: Literal['EXTERNAL_ARCHIVE']
+    provider: Identifier
+    archive_sha256: Digest
+    archive_member: Annotated[str, Field(max_length=512, pattern=r'^[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\.png$')]
+    image_sha256: Digest
+
+
+IMAGE_SOURCE = TypeAdapter(GeneratedImageSource | ExternalImageSource)
 
 
 IMPORT_SCHEMA = '''CREATE TABLE IF NOT EXISTS imported_image_sources (
@@ -48,7 +60,7 @@ def import_image(repository,assets,binding,data,rules,*,purpose: Literal['BACKGR
     if len({c.character_id for c in metadata.characters})!=len(metadata.characters):raise RepositoryError('DUPLICATE_CHARACTER',422)
     if purpose=='EVENT' and not (metadata.event_id or metadata.ending_id):raise RepositoryError('EVENT_RULES_REQUIRED',422)
     if not isinstance(style_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}',style_id):raise RepositoryError('INVALID_STYLE',422)
-    provenance=GeneratedImageSource.model_validate(source) if source is not None else None
+    provenance = IMAGE_SOURCE.validate_python(source) if source is not None else None
     if provenance and len(canonical(provenance.model_dump()).encode('utf-8'))>65536:raise RepositoryError('SOURCE_METADATA_LIMIT',422)
     if purpose!='BACKGROUND' and provenance is None:raise RepositoryError('GENERATION_EVIDENCE_REQUIRED',422)
     if not 0<len(data)<=32*1024*1024:raise RepositoryError('IMAGE_BYTES_LIMIT',422)

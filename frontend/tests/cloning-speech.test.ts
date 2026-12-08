@@ -17,12 +17,13 @@ function setup() {
   let resolve!: (blob: Blob) => void, reject!: (error: Error) => void;
   const promise = new Promise<Blob>((yes, no) => { resolve = yes; reject = no; });
   const synthesize = vi.fn((_profile, _text, _context, _signal) => promise);
-  const client = { synthesize } as unknown as VoiceClient, browser = new Browser();
+  const synthesizeHeroine = vi.fn(async () => new Blob(['RIFF']));
+  const client = { synthesize, synthesizeHeroine } as unknown as VoiceClient, browser = new Browser();
   const audio = { src: '', onplaying: null, onended: null, onerror: null, play: vi.fn(async () => {}), pause: vi.fn(), load: vi.fn(), removeAttribute: vi.fn() };
   const driver = new CloningSpeechDriver(browser, client, () => audio as unknown as HTMLAudioElement);
   driver.configure(profile, true);
   const controller = new TtsController(driver); controller.updateSettings({ master_enabled: true, player_enabled: true, npc_enabled: true });
-  return { controller, driver, browser, synthesize, audio, resolve, reject };
+  return { controller, driver, browser, synthesize, synthesizeHeroine, audio, resolve, reject };
 }
 const flush = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
 function fire(audio: ReturnType<typeof setup>['audio'], key: 'onplaying' | 'onended' | 'onerror') { (audio[key] as (() => void) | null)?.(); }
@@ -30,6 +31,17 @@ beforeEach(() => { vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:privat
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe('cloning in the existing single TTS queue', () => {
+  it('routes heroine audio after player synthesis through the single queue', async () => {
+    const run = setup(); run.driver.configure(profile, true, true);
+    run.controller.consume('session|context', messages);
+    expect(run.synthesize).toHaveBeenCalledOnce();
+    expect(run.synthesizeHeroine).not.toHaveBeenCalled();
+    run.resolve(new Blob(['RIFF'])); await flush();
+    fire(run.audio, 'onplaying'); fire(run.audio, 'onended'); await flush();
+    expect(run.synthesizeHeroine).toHaveBeenCalledWith({ messageId: 'npc', sessionId: 'session', contextId: 'context', speaker: 'CHARACTER' }, expect.any(AbortSignal));
+    expect(run.audio.play).toHaveBeenCalledTimes(2);
+    expect(run.browser.calls).toHaveLength(0); run.controller.stop();
+  });
   it('waits for PLAYER cloned audio before NPC browser speech, then deduplicates the same messages', async () => {
     const run = setup(); run.controller.consume('session|context', messages);
     expect(run.synthesize).toHaveBeenCalledOnce(); expect(run.browser.calls).toHaveLength(0);

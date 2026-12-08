@@ -84,6 +84,16 @@ R5-LIVE 실패 원문과 458개 후보를 보존한 뒤 자율 개선을 시작�
 
 ## 초기 방향과 최종 기획
 
+2026-12-07 최종 스토리 화면에서 비공개 생성 결과를 해당 계정의 장면에 자동 반영하는 경로를 추가했다. 워커는 생성 결과를 기존 검토 대기 상태로 유지하고, 화면은 장면과 소유권이 일치하는 결과를 로컬 파일에서 조회한다.
+
+2026-12-07 시연용 최종 게임을 로컬 `frontend` 작업공간에 옮기고 기존 회원가입·동의·수신 설정을 보존했다.
+
+2026-12-07 히로인 채팅 응답 지연을 줄이기 위해 로컬 통합 후보에 서버 전용 OpenAI Responses API를 추가했다. 기존 Game Director와 세션 계약을 공유하며 설정에서 제공자를 선택한다.
+
+2026-12-05 기존 능력 토큰 모드를 보존하고, Firebase 계정 모드에서는 서버가 확인한 계정 소유권으로만 저장에 접근하도록 동작을 추가했다.
+
+2026-12-05 화면 피드백용으로 로그인과 실제 시나리오 화면을 동일 출처의 `/login`, `/game`으로 연결했다. 운영 세션 계약의 변경 없이 로컬 테스트 모드에서 검토한다.
+
 확인 가능한 초기 Git README는 이미 AI 기반 자유 대화 연애 시뮬레이션을 프로젝트 방향으로 명시한다. 그 이전 주제명이나 변경 날짜는 현재 소스만으로 확인할 수 없어 확정하지 않는다. 이후 현대 한국 대학교, 한서윤, 자연어 자유 채팅, 사전 사건과 AI 일상을 결합하는 최종 기획 및 '우리의 마지막 학기' 명세를 기준으로 정리했다.
 
 ## 주요 단계
@@ -204,3 +214,34 @@ R5 CPU PASS를 기준으로 신규 USD1 예산의 실제 Terra/low와 Moderation
 최종12턴은 약속·만남과 새로운 위기를 표시했지만 typed WORK의 정상 근거도 기존 SOCIAL 주체/활용형 검사에 거절돼 CH2에 머물렀다. NPC 완료 대사와 서버 작업 승인 사이에 차이가 남았다. 두 개선 주기 상한에 도달해 추가 수정/유료 호출을 중단했다. B유형·최종 세 엔딩·후반 Memory·추천·공격 검증은 미실행이며 과거 엔딩 성공을 이전하지 않았다. 실제 자유 플레이 전체 결과는 FAIL, 사용자 최종 승인은 PENDING이다.
 
 최종 CPU1403(기존1387+신규16)/Frontend269·타입·build·schema 오프라인 검사를 통과했다. 신규 테스트의 모호한 역할 fixture와 잘못된 스키마 import는 고쳐 기록을 남겼고 기존 시험은 바꾸지 않았다. 총30사용자턴, GPT33/Moderation73, 표준 usage 추정 USD0.20153205/보수 예산 USD0.24101180으로 상한 이내다. 브라우저 보조 도구의 없는 엔딩 요소 대기 timeout과 보안 입력 프로세스 종료는 제품 오류와 분리했다. 키를 저장하지 않아 마지막 주기만 숨김 재입력을 받았고 비용 원장은 유지했다. 기존 사용자 자료·성공/실패 증거·Git index와 환경을 보존하며 GPU·Git 반영·후속 개발을 하지 않았다.
+
+## 2026-12-08 I1.1–I1.6 통합 후보 준비 — 실행 검증과 분리
+
+역할 B의 HOTFIX4 동결본과 역할 A의 고정 시연본을 실제 3-way merge 상태에서 통합했다. 이전 독립 후보의 성공과 실패·품질 제한을 보존하며 새 통합 릴리스로 소급하지 않는다.
+
+| 단계 | 목적·수정 범위·검사 | 판정·미실행 범위 |
+| --- | --- | --- |
+| I1.1 | 별도 통합 작업 영역·고정 부모·실제 충돌·보호 목록 확인 | 지정 준비/정적 범위 완료. 원본 A/B·DB·로그·모델 보존 |
+| I1.2 | 인증·소유권·Game/Media DB·세션 연결 | 지정 범위 PASS, 실제 Firebase와 전체 회귀 미실행 |
+| I1.3 | B canonical Provider·bootstrap와 A 키 파일/서버 기능 결합 | 지정 제품 코드 해결·정적 PASS. 기존 시험 import·오류·fixture 불일치는 이관 과제로 기록 |
+| I1.4 | A 최종 UI에 날짜·추천·Timeline/Narration·LOG 연결 | 지정 코드 해결·정적 PASS. 실제 타입/빌드/브라우저는 미실행 |
+| I1.5-A | 이미지·음성 계약과 후속 설계 검토 | 정적 검토 완료, 신규 생성 producer/outbox MISSING·recipe BLOCKED |
+| I1.5-A-R1 | 현재 소유/장면 반환 fence·private FULL_CG 제한·fallback·음성 오류 whitelist | 지정 코드 보완·정적 PASS. 전체 I1.5 PARTIAL, 실제 미디어 경합·GPU 미실행 |
+| I1.6 | 런처/환경·AGENTS/README/계획/상태의6개 충돌, 자동 병합 이력 보완, 지정 시험5개 인터페이스·fixture 보완 | A/B/C 지정 정적 범위 PASS. 全충돌0·명시적 staging, HEAD/MERGE_HEAD 유지. Commit/Push/PR 없음 |
+
+I1.6에서 Python ast.parse·기존 OXC 구문 파싱, 옵션/환경 우선순위·whitelist·별도 runtime·문서와 소스·Git 공백/충돌/보호 inventory를 정적으로 확인했다. pytest/Vitest·제품 import·타입·build·서버·브라우저·OpenAI/Moderation/Firebase/Firestore/S3·GPU는 실행하지 않았다. 역사적 B Backend1,892/Frontend271과 A의 독립 시험은 통합 회귀 결과가 아니다.
+
+교훈: 충돌 해소와 테스트 인터페이스 정리는 실제 제품 검증을 대신하지 않는다. 명시적인 Provider·키·모델 우선순위와 미승인 상속 환경 제거, 새 runtime과 기존 이어하기 구분, 동적 Narration·정적 오프닝·확정 PLAYER/CHARACTER 음성 분리가 필요하다. 미구현 producer/outbox·최종 recipe·CG binding·개인화 CG, token 철회 전체 신선도와 분산 원자성은 남아 있다. 전체 제품 PARTIAL과 통합 기술·사용자 품질·출시 승인 PENDING을 유지한다. I1.7 이후 작업은 별도 승인 대상이다.
+
+최종 공백 검사에서 기존 A 인계 patch의6건을 확인했다. I1.6 변경12파일의 검사와 달리 전체 cached diff --check는 실패이며 해당 patch의 원문·stage0가 시작 전과 동일함을 확인했다. 범위 밖 파일은 수정하지 않고 잔여 항목으로 인계했다.
+
+
+## 2026-12-08 I1.7 검토와 I1.7-R1 최소 보완
+
+I1.7은 기존517개 후보의 tree/index·A/B 기능 보존·보호를 읽기 전용으로 확인했다. 기존39/41 API 기대와 통합43/48의 불일치, 비활성 모드의 추천 버튼, 추천15초/서버60초 timeout 차이, Narration current 변수 재사용을 확인해 PARTIAL/Commit 준비 보류로 기록했다. 정상 A patch의 공백6건은 unified diff context이며 patch 제외 검사 PASS였다.
+
+I1.6의 ‘SuggestionService는 추천 활성일 때만 생성’ 설명은 실제 소스와 달랐다. I1.7에서 무조건 lifespan 초기화·route만opt-in임을 확인했고 해당 이유의 root assertion 수정 제안을 철회했다. 과거 보고서를 고쳐 쓰지 않고 정정 이력으로 보존한다.
+
+I1.7-R1에서는 인증된 availability GET/strict UI 확인·stale 폐기, 추천 POST만 유한350초 timeout, Narration 사건/관계 변수 분리, 독립 API expected set과 기존 보호 assertion, 신규 회귀를 허용된 경로 안에서 보완했다. 변경 후 정적 목록은 기본43/final48/추천50/Timeline49/Firebase49/전체52다. artwork 경로의 실제 context_id를 유지했다. availability는 추천 cache/비용/상태를 변경하거나 생성 요청을 하지 않는다.
+
+신규 회귀는 작성·구문 검토만 수행했다. pytest/Vitest·제품 import·TypeScript/build·서버·브라우저·외부 API·GPU·모델/의존성 변경은 없었다. 지정 범위 정적 PASS와 I1.8 검토 준비 READY를 실제 전체 회귀나 출시 승인으로 확대하지 않는다. 기존 부모/MERGE_HEAD·보호966개·이전 증거·미디어 R1/런처/스토리 정책을 유지했고 Commit/Push/PR은 별도 승인 대기다. 전체 제품/I1.5 PARTIAL, 기술·사용자 품질·출시 PENDING을 유지한다.

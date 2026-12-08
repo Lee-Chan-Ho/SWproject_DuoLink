@@ -1,5 +1,6 @@
 """Product composition of the real game and media factories, without ASGI mounts."""
 from contextlib import AsyncExitStack, asynccontextmanager
+import os
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
@@ -14,9 +15,15 @@ from app.server_settings import media_settings_from_environment
 from app.config import get_database_path
 from app.validation_runtime import validate_app_paths
 
-GAME_STATE = ('scenarios', 'game_store', 'story_processor')
+GAME_STATE = (
+    'scenarios',
+    'game_store',
+    'story_processor',
+    'firebase_game_accounts',
+    'final_suggestions',
+)
 MEDIA_STATE = ('repository', 'session_verifier', 'generation_queue', 'assets', 'composer',
-               'reviews', 'asset_queries', 'admin_queries', 'uploads', 'voice')
+               'reviews', 'asset_queries', 'admin_queries', 'uploads', 'voice', 'signup_gateway', 'firebase_gateway')
 
 
 class GameCors:
@@ -32,16 +39,22 @@ class GameCors:
 
 
 def create_app(database_path=None, scenario_path=None, *, story_mode=None, provider=None,
-               media_settings=None, session_verifier=None, allow_development_voice=False, enable_final_api=None):
+               media_settings=None, session_verifier=None, allow_development_voice=False, enable_final_api=None,
+               firebase_game_accounts=None):
     database_path = Path(database_path).expanduser().resolve() if database_path is not None else get_database_path()
     media_settings = media_settings or media_settings_from_environment()
     validate_app_paths(database_path, media_settings)
     verifier = configured_verifier(media_settings, session_verifier)
+    if firebase_game_accounts is None:
+        firebase_game_accounts = os.getenv('DUOLINK_FIREBASE_GAME_ACCOUNTS') == '1'
+    if firebase_game_accounts and verifier is None and not media_settings.firebase_project_id:
+        raise ValueError('Firebase game accounts require Firebase authentication')
     if (database_path == media_settings.database_path.resolve() or
         (database_path.exists() and media_settings.database_path.exists() and database_path.samefile(media_settings.database_path))):
         raise ValueError('Game and media databases must be separate')
     game = create_game_app(database_path, scenario_path,
-                           story_mode=story_mode, provider=provider,enable_final_api=enable_final_api)
+                           story_mode=story_mode, provider=provider,enable_final_api=enable_final_api,
+                           firebase_game_accounts=firebase_game_accounts)
     media = create_media_app(media_settings, session_verifier=verifier,
                              allow_development_voice=allow_development_voice)
     # FastAPI 0.165 retains included routers lazily; keep them, excluding only

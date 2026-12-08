@@ -5,13 +5,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.services.scenario_loader import ScenarioRegistry, ScenarioUnavailable
-from app.database.store import GameStore
+from app.database.store import AccountGameAccess, GameAccess, GameStore
+from app.image_manager.repository import RepositoryError
+from app.media_api.access import MediaAccess
 from app.schemas.common import TurnRequest
 from app.schemas.game import GameState, TurnResult
 from app.schemas.session import CreateSessionRequest, CreateSessionResponse, ErrorResponse, MessagePage
 from app.services.story_turn import StoryTurnProcessor
 
 router = APIRouter(prefix='/sessions', tags=['sessions'])
+account_router = APIRouter(prefix='/account/game', tags=['account game'])
 bearer = HTTPBearer(auto_error=False)
 
 COMMON_ERRORS = {
@@ -28,7 +31,23 @@ def store_dependency(request: Request) -> GameStore:
     return request.app.state.game_store
 
 
-def session_token(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> str:
+async def account_owner(request: Request) -> AccountGameAccess | None:
+    if not request.app.state.firebase_game_accounts:
+        return None
+    try:
+        actor = await MediaAccess(request.app.state.repository, request.app.state.session_verifier).session(request, capability='media:read')
+    except RepositoryError as error:
+        raise HTTPException(error.status, detail={'code': error.code, 'message': '게임 계정 권한을 확인해 주세요.'},
+                            headers={'Cache-Control': 'no-store'}) from error
+    return AccountGameAccess(actor.principal_id, actor.owner_scope, actor.owner_epoch)
+
+
+Owner = Annotated[AccountGameAccess | None, Depends(account_owner)]
+
+
+def session_token(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)], owner: Owner) -> GameAccess:
+    if owner is not None:
+        return owner
     if credentials is None or not credentials.credentials or len(credentials.credentials) > 256:
         raise HTTPException(status_code=401, detail={
             'code': 'AUTH_REQUIRED', 'message': '세션 접근 토큰이 필요합니다.'
@@ -42,13 +61,21 @@ def scenario_dependency(request: Request) -> ScenarioRegistry:
 
 Scenarios = Annotated[ScenarioRegistry, Depends(scenario_dependency)]
 Store = Annotated[GameStore, Depends(store_dependency)]
-Token = Annotated[str, Depends(session_token)]
+Token = Annotated[GameAccess, Depends(session_token)]
+
+
+@account_router.get('/latest')
+def latest_game(response: Response, store: Store, owner: Owner):
+    response.headers['Cache-Control'] = 'private, no-store'
+    return {'session_id': store.latest_owned_session(owner) if owner is not None else None}
 
 
 @router.post('', response_model=CreateSessionResponse, status_code=status.HTTP_201_CREATED,
              responses=COMMON_ERRORS | {404: {'model': ErrorResponse, 'description': 'Unknown world'}})
-def create_session(body: CreateSessionRequest, response: Response, store: Store, scenarios: Scenarios):
+def create_session(body: CreateSessionRequest, response: Response, store: Store, scenarios: Scenarios, owner: Owner):
     try:
+        if owner is not None and body.world_id != 'duolink_final':
+            raise HTTPException(404, detail={'code': 'WORLD_NOT_FOUND', 'message': '등록된 세계관이 아닙니다.'})
         if body.world_id=='duolink_final' and body.profile is None:
             raise HTTPException(status_code=422,detail={'code':'PROFILE_REQUIRED','message':'최종 시나리오에는 플레이어 이름이 필요합니다.'})
         if body.world_id!='duolink_final' and body.profile is not None:
@@ -58,9 +85,9 @@ def create_session(body: CreateSessionRequest, response: Response, store: Store,
         raise HTTPException(status_code=404, detail={
             'code': 'WORLD_NOT_FOUND', 'message': '등록된 세계관이 아닙니다.'
         })
-    state, token = store.create_session(initial)
+    state, token = store.create_session(initial, owner)
     response.headers['Cache-Control'] = 'no-store'
-    return CreateSessionResponse(state=public_state(state), session_token=token)
+    return CreateSessionResponse(state=public_state(state), session_token='firebase-account' if owner is not None else token)
 
 
 @router.get('/{session_id}', response_model=GameState, responses=PROTECTED_ERRORS | {409: {'model': ErrorResponse, 'description': 'Scenario version unavailable'}})

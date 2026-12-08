@@ -13,6 +13,7 @@ import time
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--request',type=Path,required=True)
+    parser.add_argument('--adapter',type=Path,help='Load a local DUOLINK LoRA adapter.')
     args=parser.parse_args()
     request=json.loads(args.request.read_text(encoding='utf-8'))
     model=Path(request['model']).resolve();reference=Path(request['reference']).resolve()
@@ -29,6 +30,10 @@ def main():
     # Eager avoids assuming Windows FlashAttention installation. Compatibility
     # and memory use remain unverified until an approved actual-model trial.
     engine=Qwen3TTSModel.from_pretrained(str(model),device_map='cuda:0',dtype=torch.bfloat16,attn_implementation='eager',local_files_only=True)
+    adapter_digest = None
+    if args.adapter:
+        from qwen_adapter import load_adapter
+        adapter_digest = load_adapter(engine.model, args.adapter)
     torch.cuda.synchronize();loaded=time.perf_counter()
     with torch.inference_mode():
         wavs,sample_rate=engine.generate_voice_clone(text=request['text'],language='Korean',ref_audio=str(reference),
@@ -39,6 +44,8 @@ def main():
     report={'model_id':'Qwen/Qwen3-TTS-12Hz-0.6B-Base','model_revision':'UNVERIFIED_LOCAL_SNAPSHOT',
         'load_seconds':loaded-start,'synthesis_seconds':finished-loaded,'rtf':(finished-loaded)/duration,
         'peak_vram_bytes':torch.cuda.max_memory_allocated()}
+    if adapter_digest:
+        report['adapter_sha256']=adapter_digest
     Path(request['report']).write_text(json.dumps(report,allow_nan=False),encoding='utf-8')
 
 

@@ -46,8 +46,10 @@ def test_single_root_real_routes_openapi_and_state(tmp_path):
     a,b = operations(media_factory(settings(tmp_path))),operations(game_factory(tmp_path/'unused.sqlite3'))
     baseline={tuple(item) for item in json.loads((Path(__file__).resolve().parents[1]/'tests_support/api_baseline.json').read_text())}
     voice={item for item in a if item[1].startswith('/api/voice/')}
-    assert len(a-voice)==26 and len(voice)==8 and len(b)==5 and not a&b and operations(app)==a|b
-    assert (a-voice)|b==baseline
+    account_routes = {('GET', '/api/auth/signup/policy'), ('POST', '/api/auth/signup'),
+                      ('GET', '/api/auth/updates'), ('DELETE', '/api/auth/updates')}
+    assert len(voice)==8 and len(b)==5 and not a&b and operations(app)==a|b
+    assert (a-voice)|b==baseline|account_routes
     assert not any(isinstance(r,Mount) for r in app.routes)
     assert sum(getattr(r,'path',None)=='/docs' for r in app.routes)==1
     with TestClient(app) as client:

@@ -1,5 +1,85 @@
 # 프로젝트 현재 상태
 
+## 최신 — 2026-12-08 I1.7-R1 확인된 계약·UI·Narration 보완
+
+I1.7-R1의 지정 수정·정적 검토 범위 **PASS**, 새 후보의 **I1.8 검토 준비 READY**다. READY는 사용자 Commit/Push 승인이 아니다. 전체 제품 및 I1.5는 **PARTIAL**, 통합 전체 기술·최종 사용자 품질·출시 승인 **PENDING**을 유지한다. 기존 두 부모/base와517개 추적 파일은 유지하며 변경된 tree는 별도 후보 inventory로 식별한다. 이 문서가 포함될 commit 자신의 SHA는 미리 쓰지 않는다.
+
+| 항목 | 실제 보완·검증 범위 |
+| --- | --- |
+| T01 | 기존39/41 API 기대를 현재 기본43/final48의 독립된 명시 operation set으로 갱신. 각 opt-in 추가 집합과 invalid flag·Ollama factory 보호 유지 |
+| U01 | suggestion_router에 인증된 읽기 전용 GET availability 추가. available=True 확인 전 추천 버튼 미노출, 실패/False에도 자유 채팅 유지. api/session별 확인·stale cleanup, 매 턴 재조회 없음 |
+| U02 | 추천 POST만350,000ms, 일반/availability GET·profile·LOG15,000ms 및 기존 turn timeout 유지. 자동 재시도 없음 |
+| B01 | Narration current_event_id/current_relationship 분리. 실제 후속 사건 경로 안내를 사용하고 기존 cue·순서·최대12개·상태 권한은 유지 |
+| D01 | I1.6 설명 정정: SuggestionService는 항상 lifespan 초기화, router만opt-in. test_root.py의 해당 assertion 변경 불필요. 이전 보고서는 그대로 보존 |
+
+availability는 기능 지원 여부만 나타내며 잔여 예산·캐시·동시성·생성 성공 보장이 아니다. GET에서는 유료 Provider/추천 서비스 호출과 DB 쓰기가 없다. 실제 생성은 명시 POST이며 기존 제한을 사용한다. Mock/실제 Ollama·non-final·종료 세션은False, 명시 CPU 시험 Provider는 기존 POST 계약과 일치시킨다. 비활성 router의 GET/POST는 둘 다 미등록이다.
+
+### 변경 후 정적 예상 API operation
+
+기본43, final48, final+추천(GET/POST)50, final+Timeline49, final+Firebase latest49, 모두 활성52다. dev Ollama의 추가2개는 별도다. 실제 경로는 `/api/sessions/{session_id}/final/artwork/{context_id}`이며 예시의 context 누락 경로를 사용하지 않는다. 실제 OpenAPI 생성·제품 import는 하지 않았다.
+
+새 회귀는 허용된3개 시험 파일에 작성했다. availability 인증/소유/무호출/상태·cache·예산 불변, API set, 실제 authored 경로 Narration과 상태 불변, UI stale/실패/수동 생성·350초 timeout spy를 포함한다. Python AST·기존 OXC·소스/계약·diff·stage0·보호만 정적으로 검토했으며 pytest/Vitest·타입·빌드·서버·브라우저·유료 API·GPU는 **NOT RUN**이다. 실제 신규 기능 시험 PASS로 기록하지 않는다.
+
+350초는 유한 client 대기 한도이며 httpx 적용 단위·네트워크·Firebase token 대기 등을 포함한 전체 wall-clock 보장이 아니다. client 중단이 서버 추천 작업을 취소하지 않는다. 동일 요청 재확인은 같은 request_id로 수행한다.
+
+기존 미디어 R1 fence/whitelist·엄격 runtime/런처·B Director/Resolver/Memory·시나리오·동의·엔딩은 보존했다. 신규 producer/outbox MISSING, 최종 recipe BLOCKED, 정식 CG binding·개인화 미완료, token 철회 전체 신선도와 분산 원자성 제한을 유지한다. 기존 A patch의 공백6건은 정상 unified diff blank context이며 원문 blob을 보존하고 patch 제외 공백 검사를 별도 기록한다.
+
+이전 I1.7은 PARTIAL/Commit 준비 보류였고 이번 최소 보완으로 지정 정적 검토 준비 상태만 갱신했다. 실제 전체 회귀와 서비스·사용자 승인은 남는다. 원격 integration/final은 미생성이고 Commit/Push/PR은 수행하지 않았다. 다음은 별도 사용자 승인에 따른 I1.8 후보 검토다.
+
+## 최신 — 2026-12-08 I1.6 런처·환경·문서·시험 호환성 정적 통합
+
+전체 제품 **PARTIAL**, 통합 전체 기술 검증·최종 사용자 품질·출시 승인 **PENDING**이다. 지정 코드·문서·시험 인터페이스 보완과 정적 검사 범위는 I1.6-A/B/C **PASS**다. pytest/Vitest·제품 import·타입 검사·빌드·서버·브라우저·유료 API·GPU를 이번 단계에서 실행하지 않았다. 과거 독립 후보 시험은 역사적 근거이며 현재 통합 후보의 회귀 PASS로 재사용하지 않는다.
+
+### 고정 기준과 Git 반영 상태
+
+| 구분 | 값·의미 |
+| --- | --- |
+| 로컬 작업 브랜치 | `integration/final`, 실제 3-way merge 진행 중 |
+| HEAD / 역할 B 부모 | `cbb612940e2c2122e0c8815d5fa915912d45a17d` |
+| MERGE_HEAD / 역할 A 부모 | `9255a92d97f188959f96d37db2f1b335b876058c` |
+| 공통 조상 | `64d0ef67be912c93ff8b287a31c97f48874f9553` |
+| I1.6 이전 → 이후 충돌 | 6파일·unmerged18개·marker8블록 → 모두0 |
+| 원격 | 기존 backend/frontend/develop/main/integration/duolink 유지. 원격 integration/final 없음 |
+| 반영 범위 | 허용된12파일 수정·명시적 staging. 새 merge commit·push·PR 없음 |
+
+새 통합 commit의 SHA를 미리 기록하지 않는다. 역할 B 동결본은 이미 backend에 반영된 부모이며 로컬 통합 해결본은 아직 GitHub 제품이 아니다. S3 릴리스와 PR #1의 develop 병합은 아래 역사적 기록이다.
+
+### 통합 구현과 미완료 사항
+
+| 단계 | 현재 범위·판정 |
+| --- | --- |
+| I1.0–I1.4 | 지정 범위 PASS. I1.2 UID 소유·DB·세션 연결, I1.3 B canonical OpenAIProvider 및 A 키 파일 지원·bootstrap 통합, I1.4 A UI와 B 게임 날짜·추천·Timeline/Narration·LOG 연결 |
+| I1.5-A | 이미지·음성 계약 정적 검토 완료 |
+| I1.5-A-R1 | 지정 코드 보완·정적 PASS. 최종 미디어 반환 전 소유권/현재 장면 fence, private FULL_CG 차단과 공용 레이어 fallback, 음성 공개 오류 whitelist, 오래된 이미지·재시도 경계 보완 |
+| 전체 I1.5 / I1.5-B | PARTIAL / 정책·최종 recipe 승인 전 BLOCKED 및 제품 미구현. 신규 이미지 producer/outbox MISSING, 정식 CG binding·개인화 사진/CG 미구현 |
+| I1.6-A | B 실행 기준과 A 모든 CLI 결합. Provider/키/모델 우선순위, whitelist, 별도 runtime·캐시, Firebase/가입/artwork/voice opt-in. 실제 기동 NOT RUN |
+| I1.6-B | A/B 독립 규칙·역사 보존, 최신 실행/상태/계획 분리. 동적 Narration 제외와 PLAYER/CHARACTER 음성·정적 오프닝 구분 |
+| I1.6-C | A Provider 시험을 공통 클래스·오류·completed 응답으로 이관. 지정 B UI 시험4개의 strict fixture·최신 턴/LOG·공개 오류 문구 수정. 실행 NOT RUN |
+
+OpenAI 기본은 `gpt-6.1-terra` / low, timeout60·output2048·history12·context16384·store=False다. 일반 권장 실행은 OpenAI이고 저수준 factory/launcher의 미지정 Provider 기본 ollama는 호환성을 위해 유지한다. 자동 전환은 없다. A의 gpt-4.1-mini/18초는 역사적 설정이다. 실제 전체 동적 schema·응답 품질·단일 호출 fixture 통과는 실행 검증 전이다.
+
+공용 이미지 조회와 확정 대사 음성 연결은 코드에 있으나 통합 실환경 검증 전이다. Firebase token 철회의 전체 신선도, 계정 저장과 게임/Media DB의 분산 원자성은 보장하지 않는다. 미디어 반환 경합·삭제·소유 변경, private FULL_CG 결과별 정식 binding과 fallback, 실제 TTS·재생 큐·세션 전환은 I2의 별도 승인 시험 대상이다. 최신 R1 baseline과 SQLite/runtime/ModelVerifier 경계를 유지했다.
+
+### 검증과 자료 보호
+
+실행한 것은 Python ast.parse, 기존 OXC의 변경 TSX 구문 파싱, CLI/설정/소스/fixture/문서 대조, Git 작업·cached diff 공백 검사와 충돌/index/고정 부모/보호 inventory 확인이다. 런처 또는 Provider 코드를 실행해 설정을 검증한 것은 아니다.
+
+작업 diff와 이번12개 경로의 cached diff 공백 검사는 PASS다. 전체 cached diff --check는 범위 밖 기존 `docs/a-story-artwork-integration.patch`의 trailing whitespace6건(15·17·21·55·73·110행) 때문에 실패했다. 파일 내용과 stage0 blob이 I1.6 시작 전과 같아 신규 오류가 아님을 확인했으며 승인 범위 밖이므로 수정하지 않았다. I1.7에서 검토할 잔여 항목이고 전체 cached 검사를 PASS로 기록하지 않는다.
+
+원본966개 보호 inventory 중942개 source/Git은 hash, 나머지24개 DB·로그·모델·reference는 기존 metadata로 대조한다. 민감 파일 내용은 열지 않는다. 이전314개 증거 파일을 보존하고 이번 자료는 새 Git 제외 경로에 기록했다. 상세 해시·정적 항목별 근거는 비공개 I1.6 보고서에 둔다.
+
+역할 B의 Backend1,892/Frontend271·타입·빌드, 역할 A의 Frontend271 및 관련 Backend44+비공개 표시1/이전30 등의 결과는 서로 다른 고정 후보의 역사적 결과다. 합산하여 통합 성공 개수를 발표하지 않는다. 실제 사용자117턴 HAPPY는 R6부터 HOTFIX4까지 여러 후보의 연속 이어하기이며 최신 단일 통합 후보의 처음부터 완주가 아니다. 최신 NORMAL/BAD 및 새 통합 브라우저 플레이는 NOT RUN이다.
+
+### 다음 작업 시작 시
+
+I1.7 통합 후보 검토부터 별도 승인받는다. I1.8 genuine merge commit/push는 별도 승인 후에만 한다. I2는 새 격리 CPU 전체 회귀·타입·빌드와 별도 승인 실제 서비스 검증, I3는 develop PR·팀원 검증이다. 기존 read-only 검토에서 확인한 추가 시험 호환성 위험과 신규 미디어 경합 시험은 I2에 인계한다. 정적 완료만으로 자동 착수하지 않는다. [README](../README.md)의 모드별 실행과 [계획](DEVELOPMENT_PLAN.md)을 대조하고 기존 사용자 프로그램·runtime을 보호한다.
+
+---
+
+## B 고정본 보존 기록 — 당시 범위와 판정
+
+아래는 B 독립 브랜치의 당시 기록이다. 현재 통합 상태·실행 절차는 위 최신 절을 우선하며, 과거 PASS·FAIL·PARTIAL·BLOCKED 및 미실행 표기를 새 통합 결과로 바꾸지 않는다.
+
 ## 최신 — 역할 B 단독 개발 종료·HOTFIX4 동결 / 전체 PARTIAL
 
 최종 갱신: 2026-12-08 (Asia/Seoul). 사용자가 역할 B 개발 종료·후보 동결·backend Commit/Push를 승인했다. A/B 통합 준비는 READY이며 전체 제품은 PARTIAL, 최종 사용자 품질 승인과 최종 출시 승인은 PENDING이다. HOTFIX5나 추가 기능 개발은 시작하지 않는다.
@@ -363,3 +443,130 @@ Develop 병합 전 변경 범위는 README.md, AGENTS.md와 프로젝트 관리 
 사용자 직접 플레이에서 역할·주제 합의 반복과 미공개 이름 사용이 재발해 **S4 제품 승인 PARTIAL**로 변경했다. 기존 기술 시험의 결과는 보존한다. 미커밋 S4-R1에서는 세션 내부에 논의 중인 제안과 확정 합의를 따로 기록하고, 발화의 주체와 동의를 대조한다. S4-R1 제품 승인은 새 실제 모델 검증과 이후 사용자 직접 플레이가 남아 있다.
 
 S4-R1 최종 후보의 CPU 회귀는 **998개 통과**했다(기존 990개와 신규 8개). 실제 React에서 원래 14턴을 재현해 2장 진입과 합의 정정을 확인했고, 별도 자연어 21턴으로 3장에 도달했다. 실제 Ollama API에서는 NORMAL 30턴, BAD 23턴, HAPPY 39턴으로 완주했다. React 및 공개 계약은 변경하지 않았다. 기술 재검증을 마쳤으며 **제품 승인 PARTIAL**은 사용자 직접 재플레이까지 유지한다.
+
+---
+
+## A 고정본 보존 기록 — 당시 범위와 판정
+
+아래는 A 독립 브랜치의 당시 기록이다. 현재 통합 상태·실행 절차는 위 최신 절을 우선하며, 과거 PASS·FAIL·PARTIAL·BLOCKED 및 미실행 표기를 새 통합 결과로 바꾸지 않는다.
+
+최종 갱신: **2026-12-07 (Asia/Seoul)**. 이 문서는 실제 GitHub 제품과 독립 검토 후보를 구분한다. 시작 규칙은 [AGENTS](../AGENTS.md), 전체 구조는 [개요](PROJECT_OVERVIEW.md), 후속 단계는 [계획](DEVELOPMENT_PLAN.md), 과거 실패는 [이력](DEVELOPMENT_HISTORY.md)을 확인한다.
+
+## 프런트엔드 시연 통합
+
+2026-12-07 Firebase 게임 세션에서 자체 검사를 통과한 비공개 워커 결과를 현재 장면에 표시하는 경로를 추가했다. 생성 중에는 대체 이미지를 유지하고, 완료 후 결과를 자동 조회한다. 장면 개정이 같으면 일반 배경·캐릭터 레이어를 다음 턴에도 유지할 수 있다. 프런트엔드 빌드와 271개 테스트가 통과했다. 격리 백엔드 관련 회귀 44개와 비공개 표시 통합 시험 1개를 통과했다. B의 허용·큐 접수와 실제 GPU 생성 연동 검증은 후속이다.
+
+2026-12-07 로컬 `frontend` 브랜치에 팀의 최종 게임 백엔드와 시연용 Firebase 로그인·게임 저장·이미지·음성 흐름을 결합했다. 기존 회원가입, 개인정보 수집·이용 필수 동의, 업데이트 소식 선택 동의 및 수신 해지 화면을 유지했다. [실행 방법](../README.md#firebase-시연)을 기준으로 시연한다. 프런트엔드 타입 검사·프로덕션 빌드와 270개 테스트, 격리 백엔드 통합 테스트 30개를 통과했다. Windows 체크아웃의 모델 잠금·워크플로 파일 줄바꿈을 무결성 검사 기준인 LF로 맞췄다. 실제 Firebase 계정 생성, 과금 API, GPU 합성은 이번 검증에 사용하지 않았다.
+
+## S3 제품 릴리스와 검증 이력
+
+2026-12-07 로컬 통합 작업트리를 `frontend/.local/unified-web-preview`로 옮겼다. 브랜치와 수정 중인 파일을 보존했고, A 파트에서 공유할 로그인의 오류 표시 UI와 오프닝 음원은 `frontend`에도 반영했다.
+
+2026-12-07 로컬 통합 게임에서 플레이어 대사에 확정 V1(0.000005(5e-6) · 유효 배치 4 · 10에포크), 한서윤 첫 인사와 대사에 사용자 요청으로 V2 서비스 후보(0.000005(5e-6) · 유효 배치 4 · 1에포크, 고정 여성 화자 `aihub542_0841`)를 연결했다. V2 여성 독립 테스트는 기존에 미실행 상태였다. 합성 요청의 화자·장면·대사 ID는 서버에서 확인하며, 두 모델은 같은 Base를 사용하고 단일 합성 잠금과 재생 큐를 공유한다. 실행 설정 및 두 어댑터의 SHA-256, 고정 참조를 확인했다. 격리 API 모의 테스트 2건과 프런트엔드 테스트 49건을 통과했다. 실제 GPU와 웹 재생은 통합 테스트에서 확인한다.
+
+2026-12-07 Firebase 로그인 후 서버 확인이 실패해도 입력 화면을 유지하고, 상단 중앙 오류 알림을 표시한다. 로그인 화면 하단의 재확인·로그아웃 버튼을 제거했다.
+
+2026-12-07 로컬 통합 후보에 OpenAI 스토리 제공자를 연결했다. 키 파일로 명시적으로 활성화하며 현재 게임 상태 검증과 저장 계약을 재사용한다. 가상의 첫 인사로 `gpt-4.1-mini` 실제 응답 한 건을 5.45초에 받았다. 격리 API 테스트 6개에 실제 게임 계정이나 DB를 사용하지 않았다.
+
+2026-12-07 새 게임의 오프닝에 [내레이션 WAV](../frontend/public/media/audio/opening-narration.wav)를 연결했다. 화면의 다섯 문장을 V1 10에포크와 히로인 특화 후보와 다른 여성 참조 음성으로 CPU에서 합성해 20.28초짜리 파일로 만들었다. 사용자가 음원을 듣고 그대로 사용하기로 확정했다. 오프닝 진입 때 한 번 재생을 시도하고, 자동 재생이 차단되면 듣기 버튼을 표시한다. 첫 장면 진입 시 재생을 멈추며 이어하기에서는 오프닝을 건너뛴다. 타입 검사와 오프닝 동작이 포함된 프런트엔드 테스트 28건을 통과했다.
+
+2026-12-06 통합 서비스 화면에서 로그인 제공자 표시와 개발 메뉴를 숨기고, 내 계정과 로그인 오류에 사용자용 안내를 적용했다.
+
+2026-12-05 로컬 통합 후보에 실제 Firebase 로그인 이후 `/game` 이동과 계정 저장 이어하기 모드를 추가했다. 게임 서버가 UID·소유 범위·소유 버전을 세션 생성 트랜잭션에 기록하고, 장면·채팅·프로필·이미지·음성 조회의 소유권을 확인한다. 실제 계정 서비스는 이번 변경에서 기동하지 않았다.
+
+2026-12-05 통합 미리보기 후보의 `/login`에서 테스트 계정으로 로그인하면 같은 주소의 `/game`에서 최종 스토리를 연다. 저장 토큰과 작성 중인 대사는 탭과 테스트 계정별로 분리한다. Edge에서 로그인 전 게임 화면 진입 차단, 로그인 후 플레이어 설정 열기, 로그아웃을 확인했다. 운영 Firebase 세션 소유권 연결과 배포는 팀 통합 범위다.
+
+| 구분 | 기준·상태 |
+| --- | --- |
+| 실제 integration 브랜치 | integration/duolink |
+| 검증 기준 부모 commit | `66e3b29a79578cd542d6d1348c9f8cdd96e1aca0` |
+| S3 이전 제품 tree | `1b8ee5a65aa04b4a51df6db8e1840b5857692ba6` |
+| S3 이전 제품 | 389개 파일, 당시 Backend646 / Frontend232 / 기본 API39 |
+| S1 독립 후보 | 409개, Backend800. 결정론적 엔진 PASS. tree `2ddebb1659ea4c014f60ecc0ed6b24f9718801e1` |
+| S2 독립 후보 | 420개, Backend906 / Frontend253. 실제 복수 챕터·웹 연동 PASS. tree `77044e8b3952adfd020e043ef5815c6f9237a0e2` |
+| 릴리스 전 S3 검증 후보 | **S3-20261201-memory-v4**, 전체428개. 기존 후보의 React 프로필 복구와 관리 문서 보완. |
+| S3 제품 릴리스 commit | `5d380a9ebb6e0351413e9f63f28c0dda70a702a7`. GitHub `integration/duolink`에 반영됐다. |
+| 최종 판정 | **S3 전체 PASS / 대사 자연스러움 PARTIAL** |
+
+S3 제품 릴리스는 위 커밋으로 식별한다. Develop 병합 전 문서 개편은 그 제품 릴리스를 기준으로 별도 문서 변경으로 관리한다.
+
+## 구현과 시험
+
+- 최종 시나리오 duolink_final/1: 6챕터·메인18·서브12·장소8, 초기 호감도/신뢰도50, 독립 점수·관계·이동/동의·세 엔딩·저장/이어하기 구현.
+- Story AI → 발화 검증 → Director → 원자 저장을 유지한다. 모델 NONE 오분류는 현재 발화의 독립 검증 결과가 하나일 때만 복구하며 캐릭터 반응/동의를 새로 만들지 않는다. 실제 사회 행동의 증거 후보도 발화 필터를 거친다.
+- Ollama 실제 processor, 한서윤 프롬프트·현재 행동 후보, 한 번 이내 보완, 이름·전공·진로/취향 Memory, private/known 구분, 프로필/자유 채팅·LOG·오류/재시도·이어하기·엔딩 화면 구현.
+- 최종 API는 opt-in 41 operations, 기본 앱39 유지. `/final`, `/profile` 추가 외 기존 계약·Bearer·request_id 재처리·동시성·종료 보호 보존.
+- 기존3개 시나리오 및 digest 유지. 최종 digest: `b3142ea7e9fe131c9b08c5b625338d7410bc74d9257bf096dc57af0e0b5be9e8` (S1과 동일).
+
+| 검증 구분 | 실제 결과·재사용 구분 |
+| --- | --- |
+| 최종 Backend | **Backend 961개 신규 실행 PASS**. 기존928개 node 모두 포함, 신규33개 추가 |
+| 기존 결정론적 전체 경로 | NORMAL30 / BAD23 / HAPPY61 회귀 PASS. 실제 GPU 시험과 구분 |
+| Frontend | 이전 보완의 **255개 PASS 및 TypeScript·fixture 타입·기본/Firebase/backend 빌드**를 파일 동일성에 근거해 재사용 |
+| 실제 S3 Ollama 전체 경로 | **NORMAL30 / BAD23 / HAPPY60턴 PASS**. 각각 새 세션, 정상 HTTP 턴만 사용. HAPPY 메인18+서브12 완료 |
+| 실제 종료/저장 | 세 경로 모두 SESSION_ENDED, 재전송 동일 receipt, CH.03 및 종료 후 서버 재시작 보존, LOG 유지 PASS |
+| 실제 S3 브라우저 | 실제 완주 세션 복원 후 세 엔딩·입력 차단·LOG60/46/120건·첫 대사1회·스크린샷 PASS. 모든 턴을 웹 UI에서 입력한 시험은 아님 |
+| S2 웹 검증 이력 | 실제 모델25턴 CH.03·메인5+서브1, 이름/음식 회상·프로필 private·새로고침 PASS. 파일 동일성에 따라 재사용 |
+
+S3의 앞선 두 라운드는 발표 사건, 만남 보류/이별/원격 연락 오분류로 PARTIAL이었다. 원시 응답과 실패 기록을 보존한 뒤 원인을 수정하고 최종 후보에서 전체 회귀와 실제 세 경로를 다시 검증했다. S2의 이전 실패3개와 R2 계열 FAIL/PARTIAL/BLOCKED도 변경하지 않는다.
+
+## 모델 환경과 성능
+
+검증 환경은 Python3.13.2, Node24.15.0, RTX3060 12GB, Ollama qwen3.5:9b Q4_K_M이다. context4096, num_predict256, temperature0.2, seed42, think=false, timeout60초를 유지했다. 모델/의존성 설치나 갱신은 수행하지 않았다.
+
+기존 API 검증 113턴·134모델 호출(1회92턴, 보완 포함2회21턴), HTTP 평균4.942초 / 중앙값4.435초 / p95 7.863초 / 최대10.07초다. 전부 warm(load_duration 1초 미만)이며 cold 표본은 이 최종 라운드에 없다. JSON 검증 실패·context 초과·timeout·OOM은0이다. 실제 prompt 최대1263토큰, 출력 최대117토큰, 전체 GPU VRAM 최대8522MiB, 온도 최대64°C였다.
+
+기존 프로그램을 유지했고 초반에는 CPU 전체 회귀도 동시 실행했다. 중간 표본에는 Riot 서비스가 있었으나 League 게임 프로세스는 관측하지 못했다. 전용 GPU 단독 성능으로 주장하지 않는다. S2는 LoL 동시 실행 조건이었다. 일반 응답5초 목표를 모든 요청에서 충족하지 못했고 보완 호출의 지연이 남는다.
+
+이번 연속 GPU 검증은 종료됐고 시험이 로딩한 모델만 해제했다. 새 독립 GPU 시험은 AGENTS의 질문으로 새 명시 승인을 받는다.
+
+## 미완료·제한과 다음 작업
+
+일부 반복/이름 조사/사건을 마친 뒤 이어지는 제안형 대사와 고정 fallback이 남아 있다. 확정 상태와 입력 차단은 서버/UI가 유지하지만 대사 자연스러움 전체가 해결됐다고 주장하지 않는다. 자유로운 모든 자연어의 분류 정확도나 다양한 모델/하드웨어 성능을 보장하는 시험은 아니다.
+
+최종 장면은 placeholder이고 실제 승인 자산/ComfyUI 생성·최종 게임 Voice/TTS·Firebase UID와 게임 소유권·계정 영구 저장·운영 Firebase/S3·배포 환경은 미검증/미통합이다. 운영 서비스에 접속하지 않았다. 역할 A의 시각·관리자·인증·미디어/음성 핵심과 독립 작업 공간은 보호했다.
+
+후반 Memory와 실제 브라우저 판정은 아래 기록을 확인한다. S3는 지정 integration 브랜치에 반영됐다. D2/D3·9.5·9.6·10은 후속 범위다.
+
+새 대화/환경에서는 다음을 확인한다.
+
+1. AGENTS와 이 문서·PLAN을 읽고 실제 Git branch/HEAD/tree/index/원격이 위 기준인지 대조한다.
+2. 독립 후보를 사용할 때 전체 inventory의 mode/blob/size/SHA와 승인 patch/tree를 확인한다. 실제 GitHub 반영 여부를 먼저 구분한다.
+3. 기존 사용자 DB·정상 Media DB·모델·환경·이전 증거가 보존됐는지 확인하고 새 runtime/출력 경로를 예약한다.
+4. 실제 Ollama 사용 전 사용자에게 직접 질문한다. 종료된 이번 승인을 재사용하지 않는다.
+5. 남은 제한과 다음 단계의 A/B 권한·공통 계약을 확인하고 승인 범위 안에서 진행한다.
+
+## S3 누락 검증 보완
+
+이전 보고서의 PASS는 실행한 API 완주 및 자동 시험 범위의 결과였다. 상세 S3 지시문 기준 전체 판정은 브라우저 입력 전체 완주와 후반 Memory, 네트워크 장애 복구 증거가 빠져 PARTIAL로 정정했다. 기존 보고서와 시험 기록은 보존한다.
+
+- 네트워크와 프로필: 실제 React와 격리 FastAPI에서 전송 전 연결 실패와 서버 저장 이후 응답 유실을 재현했다. 동일 request_id와 payload 재전송, 새로고침, 신규 편집 분리, 동일 세션/버전, 메시지 및 보상 중복 0을 확인했다.
+- Backend 및 시나리오는 기존 S3의 CPU·실제 모델 검증 대상과 파일 해시가 같다. 기존 928개, 실제 API 세 엔딩 및 기존 결정론적·API·저장 검증을 재사용한다.
+- 모든 작업은 시작 시 AGENTS를 읽고 종료 시 AGENTS 및 이 문서를 검토·갱신해야 완료된다.
+- 실제 React 기반 HAPPY: 신규 세션의 입력창에서 41턴, CH.04 및 DATING 도달. 선택 사건 sub_09_past_love에 모델이 event_outcome=null을 제안했고 참고 경로의 선택 사건까지 필수로 확인하는 시험 코드가 중단했다. 엔딩에는 도달하지 않았다.
+- 후반 Memory 미검증. 이름·전공·진로는 1장에서 대화로 등록했으나 6장의 후반 회상·확정 사실·점수·문맥 유지 시험에는 도달하지 않았다. 이 시점의 S3 전체 판정은 PARTIAL이었다.
+
+## S3 실제 웹 이어하기
+
+- 브라우저의 정상 탭 복원과 이어하기로 원래 41턴·LOG 82개를 그대로 확인했다. 41턴 이후 18턴을 더 진행하고 59턴의 LOG 118개를 다시 대조했다. 같은 React 세션에서 총 73턴을 진행했다. HAPPY 엔딩과 종료 화면, 입력 차단, 전체 LOG, 새로고침 후 이어하기까지 확인했다.
+- 시나리오 정책으로 필수 사건 18개와 선택 사건 12개를 구분했다. 이전에 실패한 선택 사건은 증거에 보존했다. 게임 규칙과 제품 코드에는 변경이 없다.
+- 후반 Memory 필수 검증 실패. 이름·전공·진로 직접 회상은 정확했고 관계 상태도 맞췄다. 공동 과제와 카페 약속의 구체 내용을 지어냈고, 기록에 없는 파리 여행 및 약속을 사실처럼 말했다. 미래 합의 답변은 일반적인 진로 응원으로 바꿔 결혼 준비라는 합의의 핵심을 빠뜨렸다. 회상 전후 점수·관계·사건·약속·보상 원장은 같았다.
+- 59턴 이후 Ollama 호출 14회. 이전 구간 67회. 새 구간 웹 표시 p95 9.121초. GPU 최대 7664MiB 및 61°C.
+- 동일 제품 코드로 기존 Backend928·Frontend255·타입 및 세 가지 build·실제 API 세 엔딩 결과를 재사용했다. 변경된 검증 스크립트와 복원 기능은 CPU에서 새로 확인했다.
+
+## S3 Memory 정확성 보완
+
+- 실제 API 세 엔딩과 기존 React HAPPY73은 이전 구현의 증거로 보존했다. 변경 후보는 동일한 59턴 체크포인트에서 22턴을 새로 검증해 서버 상태 버전 81에 HAPPY 엔딩에 도달했다.
+- 확정된 이름·전공·진로·취향, 완료 사건, 현재 관계, 미래 합의와 약속의 마지막 상태를 읽는다. 근거가 없으면 확인된 기록이 없다고 답한다. 질문이나 모델이 지어낸 과거를 확정 기록으로 취급하지 않는다.
+- 기존 실패 질문과 새 표현을 포함한 실제 후반 회상 18건을 수행했다. 직접 답변과 실제 모델 호출 및 상태 보호를 구분했다. 검증 결과는 전체 **PASS**다.
+- 새 구간의 전체 웹 표시 p95 3.78초. GPU 최대 7759MiB·61°C. 검증한 질문이나 실행 환경의 결과이며 일반 대사 자연스러움 제한은 남아 있다.
+
+## Develop 병합 전 문서 검토와 사용자 플레이 관찰
+
+Develop 병합 전 변경 범위는 README.md, AGENTS.md와 프로젝트 관리 문서 4개다. 제품 코드의 동일성을 확인해 S3의 Backend 961개 및 Frontend 255개 결과를 재사용한다. S3 전체 PASS 및 대사 자연스러움 PARTIAL 판정은 유지한다.
+
+- 유사한 대사와 캐릭터 취향이 과도하게 반복되는 경우가 있었다.
+- 실제 장소 이동 상태와 대사가 어긋날 가능성이 관찰됐다.
+- 자연어로 사건을 진행시키는 표현을 찾기 어렵거나 다음 챕터를 향한 자연스러운 안내가 부족한 경우가 있었다.
+
+S4는 이 사용성 문제를 다루기 위한 제안이다. 세부 설계, 구현 착수 및 다른 후속 단계와의 순서는 확정되지 않았다. 이번 문서 작업에서는 게임이나 모델 시험을 재실행하지 않았다.
