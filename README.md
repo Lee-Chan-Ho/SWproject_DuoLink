@@ -84,6 +84,12 @@ experiments/      개발 체크포인트
 
 ## 설치 환경과 실행 방법
 
+### 외부 서비스 웹 빌드
+
+`frontend/`에서 `npm run build:service`로 Firebase 최종 게임의 웹 배포본을 `dist/`에 생성합니다. `media/backgrounds/first-meeting-classroom-v2.webp`와 `media/story-scenes/`의 통합 장면 9장이 웹 빌드에 포함됩니다. 배포할 때 `dist/` 전체를 같은 버전으로 반영합니다.
+
+외부 서비스에서는 `/login`, `/signup`, `/game` 등의 웹 경로를 `index.html`로 연결하고, 같은 공개 주소의 `/api`는 Firebase 게임 계정과 스토리 자산을 설정한 FastAPI 서버로 전달합니다. 통합 장면은 웹에서 직접 내려받고 사건·엔딩 CG는 게임 API가 승인된 Firestore 자산을 조회해 반환합니다. Firebase 서비스 계정과 OpenAI 키는 서버 환경에서 사용합니다.
+
 ### 준비와 검증 범위
 
 기존 검증 환경은 Windows PowerShell, Python **3.13.2**, Node **24.15.0**입니다. Frontend 지원 범위는 `>=24.15.0 <25`이며 Backend는 `backend/uv.lock`, Frontend는 `frontend/package-lock.json`을 기준으로 합니다. 아래는 실제 소스와 정적으로 대조한 실행 예시이며 **이번 I1.6에서 설치·기동·재현하지 않았습니다.** 과거 독립 후보의 실행 결과와 통합 후보의 실행 성공을 혼동하지 마세요. 최소 사양·운영 배포 성공을 새로 보증하지 않습니다.
@@ -144,6 +150,8 @@ $env:DUOLINK_FINAL_HEROINE_PROFILE = '<기존 V2 model.json>'
 키 파일 대신 Backend 환경의 `OPENAI_API_KEY`를 숨김 입력으로 설정하고 `--openai-key-file`을 생략할 수 있습니다. 파일을 명시하면 환경 키보다 우선하며 파일 오류 시 환경 키로 대체하지 않습니다. Provider 선택은 명시 CLI → 키 파일이면 OpenAI → 환경 → 호환용 Ollama 순서입니다. 모델 CLI → 환경 → B 기본값 순서이며 잘못된 조합·환경 Provider·Moderation은 설정 오류입니다.
 
 `--signup-policy signup-ko-v2`는 `--firebase-game`과 함께 지정하는 **별도 명시적 가입 활성화 옵션**입니다. 기존 개인정보 필수 동의·업데이트 선택 동의·수신 해지 기능을 유지합니다. 이미지나 음성이 필요 없으면 각각 `--story-artwork`, `--local-voice`와 해당 설정을 생략합니다. `--story-artwork`는 공용 이미지 조회이며 신규 생성 worker를 시작하지 않고 `DUOLINK_GENERATION=0`을 유지합니다. `--local-voice`는 기존 자산만 사용하고 캐시는 새 runtime 안에 둡니다.
+
+이미 사용 중인 Windows A 시연 환경에서 이어서 플레이할 때는 같은 저장소의 무시된 .local/firebase-final-demo 경로를 지정할 수 있습니다. 이 경로에서는 기존 설치 위치를 먼저 확인하며, 다른 실행 환경에서는 음성 자산 경로를 명시합니다. 승인된 사전 생성 음원은 --voice-pack 또는 --shared-story-voice로 연결합니다. 외부 사용자의 새 NPC 대사 실시간 합성은 --remote-npc-voice를 별도로 설정합니다.
 
 별도 PowerShell을 저장소 루트에서 열고, 같은 새 runtime 안에 Frontend와 상대 경로가 참조하는 contracts를 복사합니다. 기존 의존성은 junction으로 참조하고 cache/build는 runtime으로 지정합니다. 아래 경로의 web 복사본은 새 경로여야 하며 기존 사용자 복사본을 덮어쓰지 않습니다.
 

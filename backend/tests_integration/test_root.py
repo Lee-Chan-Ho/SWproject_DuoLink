@@ -188,6 +188,22 @@ def test_private_assets_and_admin_review_authorization(tmp_path):
         assert client.post('/api/media-review/decisions',headers=ADMIN,json=review).json()['code']=='REVIEW_ORIGIN_FORBIDDEN'
         assert client.get('/api/auth/session',headers=OWNER).json()['uid']=='principal_a'
 
+    without_generation = create_app(tmp_path/'game.sqlite3', media_settings=replace(settings(tmp_path), generation_enabled=False),
+                                    session_verifier=verifier())
+    with TestClient(without_generation) as client:
+        assert not hasattr(without_generation.state, 'composer')
+        assert client.get('/api/assets', headers=OWNER).json()['assets'][0]['asset_id'] == review['asset_id']
+        assert client.get('/api/assets', headers=OTHER).json()['assets'] == []
+        assert client.get(path+'/content', headers=OWNER).content.startswith(b'\x89PNG')
+        assert client.get(path+'/content', headers=OTHER).status_code == 404
+        assert client.get('/api/admin/media/assets', headers=OWNER).status_code == 403
+        assert client.get('/api/admin/media/assets', headers=ADMIN).status_code == 200
+        admin_original = '/api/admin/media/assets/' + review['asset_id'] + '/content'
+        assert client.get(admin_original, headers=ADMIN).content.startswith(b'\x89PNG')
+        assert client.get('/api/admin/media/audit', headers=ADMIN).status_code == 200
+        assert client.get('/api/media-review/pending', headers=ADMIN).status_code == 200
+        assert client.post('/api/internal/media/compose', headers=INTERNAL, json=compose_body(snapshot())).json()['code'] == 'GENERATION_NOT_ENABLED'
+
 
 def test_restart_restores_game_and_media_without_cross_database_writes(tmp_path):
     with TestClient(root(tmp_path,mode='mock')) as client:

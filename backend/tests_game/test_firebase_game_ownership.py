@@ -21,6 +21,9 @@ def test_account_game_requires_identity_and_never_serves_another_users_save(tmp_
             app.state.repository.register_scope(RegisterScope(scope_id=f'scope_{uid}', kind='USER', principal_id=uid))
         for url in ('/api/auth/session', '/api/account/game/latest'):
             assert client.get(url).status_code == 401
+        account_voice = '/api/account/game/voice'
+        assert client.get(account_voice).status_code == 401
+        assert client.get(account_voice, headers=alice).json() == {'available': False}
         assert client.post('/api/sessions', json=profile).status_code == 401
         assert client.get('/api/auth/session', headers=alice).json()['uid'] == 'alice'
         assert client.get('/api/account/game/latest', headers=alice).json() == {'session_id': None}

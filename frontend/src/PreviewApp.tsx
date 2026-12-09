@@ -48,10 +48,12 @@ export function PreviewApp() {
     const pop = () => { setPath(window.location.pathname); setAccount(readMockAccount()); };
     window.addEventListener('popstate', pop); return () => window.removeEventListener('popstate', pop);
   }, []);
+  const redirectAssets = account && path === '/assets' && !canVisit(account, path);
   useEffect(() => {
     if (!account && !['/login', '/signup'].includes(path)) navigate('/login' + (['/game', '/review', '/admin', '/admin/audit', '/assets', '/account'].includes(path) ? '?next=' + encodeURIComponent(path) : ''), true);
+    else if (redirectAssets) navigate('/account', true);
     else if (account && ['/', '/login', '/signup'].includes(path)) navigate(landing(account), true);
-  }, [account, path]);
+  }, [account, path, redirectAssets]);
   function signOut() {
     try { logoutMock(); setAccount(null); navigate('/login', true); } catch { setError('로그아웃하지 못했습니다. 브라우저 저장소 접근을 확인해 주세요.'); }
   }
@@ -65,8 +67,9 @@ export function PreviewApp() {
   if (!account && path === '/signup') return <SignupPage />;
   if (!account) return <LoginPage notice={error} onDismissNotice={() => setError('')} onLogin={value => {
     const next = new URLSearchParams(window.location.search).get('next');
-    setAccount(value); navigate(next && canVisit(value, next) ? next : landing(value), true);
+    setAccount(value); navigate(next === '/assets' && !canVisit(value, next) ? '/account' : next && canVisit(value, next) ? next : landing(value), true);
   }} />;
+  if (redirectAssets) return null;
   const allowed = canVisit(account, path);
   return <div className="preview-app"><PortalNavigation account={account} path={path} mode="mock" onNavigate={navigate} onLogout={signOut} />
     {unifiedPreview && <p className="portal-alert">최종 스토리 미리보기 · 테스트 계정과 이 탭의 게임 저장을 사용합니다.</p>}
@@ -75,7 +78,8 @@ export function PreviewApp() {
       : path === '/game' ? unifiedPreview ? <FinalStoryPreview key={account.id} account={account} /> : <PreviewGame key={account.id} account={account} />
         : path === '/review' ? <ReviewPage key={account.id} api={reviewApi} preview onBack={() => navigate(reviewReturn.current && canVisit(account, reviewReturn.current) ? reviewReturn.current : '/game', true)} />
           : path === '/assets' ? <AssetsPage key={account.id} api={reviewApi} />
-            : path === '/account' ? <AccountPage key={account.id} account={account} api={reviewApi} onAssets={() => navigate('/assets')} onLogout={signOut} />
+            : path === '/account' ? <AccountPage key={account.id} account={account} api={reviewApi}
+              onAssets={canVisit(account, '/assets') ? () => navigate('/assets') : undefined} onLogout={signOut} />
               : path === '/admin/audit' ? <AdminAuditPage key={account.id} mockApi={reviewApi} />
               : <AdminPage api={reviewApi} onReview={() => navigate('/review')} />}
   </div>;

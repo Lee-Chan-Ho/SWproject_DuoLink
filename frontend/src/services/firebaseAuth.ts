@@ -12,7 +12,7 @@ export const firebaseConfig = {
 export function firebaseAuth() { const app = getApps().find(item => item.name === 'duolink-web') ?? initializeApp(firebaseConfig, 'duolink-web'); return getAuth(app); }
 export const sessionSchema = z.object({ uid: z.string(), role: z.enum(['USER', 'REVIEWER', 'ADMIN']), expires_at: z.number() });
 export type FirebaseSession = z.infer<typeof sessionSchema>;
-export function firebaseMessage(code: string) {
+export function firebaseMessage(code: string, fallback = '계정 정보를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.') {
   if (code === 'REQUEST_TIMEOUT') return '서버 응답 시간이 초과되었습니다. 연결을 확인하고 다시 시도해 주세요.';
   if (code === 'REQUEST_CANCELLED') return '요청이 취소되었습니다. 필요하면 다시 시도해 주세요.';
   if (['ASSET_NOT_FOUND', 'ASSET_NOT_REUSABLE', 'ASSET_VERSION_CONFLICT'].includes(code)) return '자산 상태나 접근 권한이 변경되었습니다. 목록을 새로고침해 주세요.';
@@ -23,7 +23,7 @@ export function firebaseMessage(code: string) {
   if (['UNAUTHORIZED', 'SESSION_EXPIRED', 'SESSION_REVOKED', 'auth/user-disabled'].includes(code)) return '로그인이 만료되었거나 계정이 비활성 상태입니다. 다시 로그인해 주세요.';
   if (code === 'CAPABILITY_REQUIRED' || code === 'ACCOUNT_SCOPE_REVOKED') return '현재 계정으로 접근할 수 없습니다. 담당자에게 권한을 확인해 주세요.';
   if (code === 'auth/too-many-requests') return '요청이 많아 잠시 로그인할 수 없습니다. 잠시 후 다시 시도해 주세요.';
-  return '계정 정보를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+  return fallback;
 }
 export async function firebaseLogin(email: string, password: string) {
   try { const auth = firebaseAuth(); await setPersistence(auth, browserSessionPersistence); return (await signInWithEmailAndPassword(auth, email.trim(), password)).user; }

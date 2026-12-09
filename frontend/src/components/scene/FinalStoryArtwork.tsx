@@ -9,22 +9,32 @@ type ImageFailure = {
   discard: (slot: ArtworkSlot, url: string) => void;
 };
 
-export function FinalStoryArtwork({api, session, context}: {
+export function FinalStoryArtwork({api, session, context, backgroundOnly = false, characterEntrance = false, openingStill = false, locationStill}: {
   api: FinalBackendApi;
   session: string;
   context: string;
+  backgroundOnly?: boolean;
+  characterEntrance?: boolean;
+  openingStill?: boolean;
+  locationStill?: string;
 }) {
   const [frame, setFrame] = useState<Frame>({api, session, context, images: {}});
   // Do not expose a previous effect's URLs while a new context/account is rendering.
   const currentFrame = frame.api === api && frame.session === session && frame.context === context;
   const images: Images = currentFrame ? frame.images : {};
   const imageFailure = useRef<ImageFailure | null>(null);
+  const [loadedCharacter, setLoadedCharacter] = useState<string>();
   const [epilogue, setEpilogue] = useState(false);
   const [failure, setFailure] = useState(false);
   const [pending, setPending] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [openingStillFailed, setOpeningStillFailed] = useState(false);
+  const [locationStillFailed, setLocationStillFailed] = useState(false);
+  const showOpeningStill = openingStill && !openingStillFailed;
+  const showLocationStill = Boolean(locationStill) && !locationStillFailed;
 
   useEffect(() => {
+    if (showOpeningStill) return;
     const controller = new AbortController();
     const visible: Visible = {};
     // Failed IDs require explicit retry or a new manifest ID, not repeated downloads.
@@ -63,8 +73,11 @@ export function FinalStoryArtwork({api, session, context}: {
       try {
         const {slots, pending: generating} = await api.artworkManifest(session, context, controller.signal);
         if (controller.signal.aborted) return;
-        const entries = Object.entries(slots) as [ArtworkSlot, string][];
-        for (const [slot, id] of failedIds) if (slots[slot] !== id) failedIds.delete(slot);
+        // Keep approved event CGs and the current player's private artwork ahead of location fallbacks.
+        const selected: Partial<Record<ArtworkSlot, string>> = showLocationStill && !slots.cg
+          && !Object.values(slots).some(id => id.startsWith('local:')) ? {} : slots;
+        const entries = Object.entries(selected) as [ArtworkSlot, string][];
+        for (const [slot, id] of failedIds) if (selected[slot] !== id) failedIds.delete(slot);
         const updated = await Promise.all(entries
           .filter(([slot, id]) => visible[slot]?.id !== id && failedIds.get(slot) !== id)
           .map(async ([slot, id]) => ({slot, id,
@@ -109,7 +122,7 @@ export function FinalStoryArtwork({api, session, context}: {
       if (imageFailure.current === handler) imageFailure.current = null;
       for (const item of Object.values(visible)) URL.revokeObjectURL(item.url);
     };
-  }, [api, session, context, attempt]);
+  }, [api, session, context, attempt, showOpeningStill, showLocationStill]);
 
   function imageError(slot: ArtworkSlot, url: string | undefined) {
     const handler = imageFailure.current;
@@ -125,6 +138,19 @@ export function FinalStoryArtwork({api, session, context}: {
       setFailure(false); setPending(false); setEpilogue(false); setAttempt(value => value + 1);
     }}>장면 다시 불러오기</button>
   </div>;
+  const generationNotice = currentFrame && pending && !failure && <p className="final-artwork-retry" role="status">장면 이미지를 만들고 있어요.</p>;
+
+  const narrationBackdrop = <img className="final-artwork-backdrop"
+    src="/media/backgrounds/school-courtyard-v1.png" alt=""/>;
+  if (backgroundOnly) return narrationBackdrop;
+
+  if (showOpeningStill) return <>
+    {characterEntrance && narrationBackdrop}
+    <img className="final-artwork-backdrop final-artwork-opening"
+      src={`${import.meta.env.BASE_URL}media/backgrounds/first-meeting-classroom-v2.webp`}
+      alt="강의실에서 먼저 인사를 건네는 한서윤" data-entrance={characterEntrance || undefined}
+      onError={() => setOpeningStillFailed(true)} />
+  </>;
 
   if (images.cg) {
     const showEpilogue = epilogue && Boolean(images.epilogue);
@@ -140,12 +166,19 @@ export function FinalStoryArtwork({api, session, context}: {
       {retry}
     </>;
   }
+  if (showLocationStill && !images.background && !images.character) return <>
+    <img className="final-artwork-backdrop final-artwork-opening" src={locationStill} alt=""
+      onError={() => setLocationStillFailed(true)} />
+    {generationNotice}
+  </>;
   return <>
+    {characterEntrance && narrationBackdrop}
     {images.background && <img key={images.background} className="final-artwork-backdrop" src={images.background} alt=""
-      onError={() => imageError('background', images.background)} />}
+      data-entrance={characterEntrance || undefined} onError={() => imageError('background', images.background)} />}
     {images.character && <img key={images.character} className="final-artwork-character" src={images.character} alt="한서윤"
-      onError={() => imageError('character', images.character)} />}
-    {currentFrame && pending && !failure && <p className="final-artwork-retry" role="status">장면 이미지를 만들고 있어요.</p>}
+      data-entrance={characterEntrance ? (loadedCharacter === images.character ? 'reveal' : 'loading') : undefined}
+      onLoad={() => setLoadedCharacter(images.character)} onError={() => imageError('character', images.character)} />}
+    {generationNotice}
     {retry}
   </>;
 }

@@ -6,7 +6,7 @@ import { TtsController } from './TtsController';
 import { CloningSpeechDriver, type SynthesisClient } from './CloningSpeechDriver';
 import type { ServerVoiceProfile } from './serverVoice';
 
-export function useGameVoice<Profile extends { profile_id: string; version: number } = ServerVoiceProfile>(store?: GameStore, scopedStorage?: Storage, cloneClient?: SynthesisClient<Profile>, cloneProfile?: Profile | null, cloneEnabled = false, heroineEnabled = false) {
+export function useGameVoice<Profile extends { profile_id: string; version: number; sessionId?: string } = ServerVoiceProfile>(store?: GameStore, scopedStorage?: Storage, cloneClient?: SynthesisClient<Profile>, cloneProfile?: Profile | null, cloneEnabled = false, heroineEnabled = false) {
   const [runtime] = useState(() => {
     let storage = scopedStorage;
     try { storage ??= window.localStorage; } catch { /* Preferences remain available for this page. */ }
@@ -19,10 +19,10 @@ export function useGameVoice<Profile extends { profile_id: string; version: numb
       runtime.driver.configure(cloneProfile ?? null, cloneEnabled, heroineEnabled);
       runtime.controller.refreshVoices();
     }
-  }, [runtime, cloneProfile?.profile_id, cloneProfile?.version, cloneEnabled, heroineEnabled]);
+  }, [runtime, cloneProfile?.profile_id, cloneProfile?.version, cloneProfile?.sessionId, cloneEnabled, heroineEnabled]);
   useEffect(() => {
     if (runtime.driver instanceof CloningSpeechDriver) runtime.controller.stopSpeaker('PLAYER');
-  }, [runtime, cloneProfile?.profile_id, cloneProfile?.version, cloneEnabled]);
+  }, [runtime, cloneProfile?.profile_id, cloneProfile?.version, cloneProfile?.sessionId, cloneEnabled]);
   useEffect(() => {
     const { preferences, controller } = runtime;
     controller.updateSettings(preferences.getSnapshot());

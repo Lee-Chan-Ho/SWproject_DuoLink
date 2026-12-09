@@ -20,18 +20,18 @@ test('voice controls persist, read only new confirmed dialogue and retain keyboa
   const trigger = page.getByRole('button', { name: '음성 설정', exact: true }); await trigger.click();
   const dialog = page.getByRole('dialog', { name: '음성 설정' });
   await expect(dialog.getByRole('button', { name: '음성 설정 닫기' })).toBeFocused();
-  await dialog.getByLabel('전체 음성', { exact: true }).check();
+  await dialog.getByRole('slider', { name: '마스터 음량' }).press('End');
   await dialog.getByLabel('플레이어 음성').uncheck();
-  await dialog.getByRole('button', { name: '모든 음성 중지' }).click();
+  await expect(dialog.getByRole('button', { name: '모든 음성 중지' })).toBeDisabled();
   await expect(dialog.getByLabel('NPC 음성')).toBeChecked();
-  await page.screenshot({ path: `../.local/ui-qa/voice-${info.project.name}.png`, fullPage: true });
+  await page.screenshot({ path: info.outputPath('voice-settings.png'), fullPage: true });
   await page.keyboard.press('Escape'); await expect(trigger).toBeFocused();
   const input = page.getByLabel('당신의 대사'); await input.fill('새 대사입니다.'); await input.press('Enter');
   await expect.poll(() => page.evaluate(() => (window as unknown as { voiceTestCalls: string[] }).voiceTestCalls.length)).toBe(1);
   const calls = await page.evaluate(() => (window as unknown as { voiceTestCalls: string[] }).voiceTestCalls);
   expect(calls[0]).toContain('입력이 확인');
   await page.reload(); await page.getByRole('button', { name: '이어하기', exact: true }).click();
-  await trigger.click(); await expect(dialog.getByLabel('전체 음성', { exact: true })).toBeChecked();
+  await trigger.click(); await expect(dialog.getByRole('slider', { name: '마스터 음량' })).toHaveValue('100');
   await expect(dialog.getByLabel('플레이어 음성')).not.toBeChecked();
   expect(await page.evaluate(() => (window as unknown as { voiceTestCalls: string[] }).voiceTestCalls)).toEqual([]);
 });
@@ -44,8 +44,8 @@ test('records the native browser Korean voice inventory without pretending to he
       const timer = setTimeout(done, 2000); speechSynthesis.addEventListener('voiceschanged',done); if (speechSynthesis.getVoices().length) done(); });
     return { supported: true, voices: speechSynthesis.getVoices().map(voice => ({ name: voice.name, lang: voice.lang, local: voice.localService })) };
   });
-  await mkdir('../.local/voice-qa',{ recursive: true });
-  await writeFile(`../.local/voice-qa/native-${info.project.name}.json`, JSON.stringify({ ...result, browser: 'Edge headless', timestamp: new Date().toISOString(), listeningVerified: false },null,2));
+  await mkdir(info.outputDir,{ recursive: true });
+  await writeFile(info.outputPath('native-voice.json'), JSON.stringify({ ...result, browser: 'Edge headless', timestamp: new Date().toISOString(), listeningVerified: false },null,2));
   expect(typeof result.supported).toBe('boolean');
 });
 
@@ -66,11 +66,11 @@ test('records native Korean preview start/end or a real browser denial separatel
       original(utterance);
     };
   });
-  await dialog.getByLabel('전체 음성', { exact: true }).check();
+  await dialog.getByRole('slider', { name: '마스터 음량' }).press('End');
   await dialog.getByRole('button', { name: '한국어 미리듣기' }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { nativeAudioProbe: { status: string } }).nativeAudioProbe.status), { timeout: 20000 })
     .toMatch(/ended|error/);
   const result = await page.evaluate(() => (window as unknown as { nativeAudioProbe: object }).nativeAudioProbe);
-  await mkdir('../.local/voice-qa', { recursive: true });
-  await writeFile(`../.local/voice-qa/playback-${info.project.name}.json`, JSON.stringify({ ...result, listeningVerified: false }, null, 2));
+  await mkdir(info.outputDir, { recursive: true });
+  await writeFile(info.outputPath('voice-playback.json'), JSON.stringify({ ...result, listeningVerified: false }, null, 2));
 });

@@ -24,7 +24,7 @@ function viewFixture(id:string,version=0,day=0):FinalView {
  };
 }
 function mockSceneServices(api:FinalBackendApi) {
- vi.spyOn(api,'heroineVoiceAvailable').mockResolvedValue(false);
+ vi.spyOn(api,'voiceStatus').mockResolvedValue({available:false});
  vi.spyOn(api,'artworkManifest').mockResolvedValue({slots:{}});
  vi.spyOn(api,'artworkImage').mockResolvedValue(null);
  vi.spyOn(api,'pendingProfile').mockReturnValue(null);
@@ -59,6 +59,7 @@ it('renders persisted narration in sequence without a character speaker and rest
  expect(within(current).getByLabelText('상황 묘사').querySelector('.final-speaker')).toBeNull();
  expect(rows[0].querySelector('.final-speaker')?.textContent).toBe('나');
  expect(rows[2].querySelector('.final-speaker')?.textContent).toBe('한서윤');
+ fireEvent.click(screen.getByRole('button',{name:'챕터 2'}));
  fireEvent.click(screen.getByRole('button',{name:'LOG · 대화 기록'}));
  const log=within(screen.getByRole('dialog'));
  await log.findByText(timeline.entries[1].content);

@@ -1,6 +1,9 @@
 """Opt-in Qwen synthesis for a local final-story installation."""
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from hashlib import sha256
 import json
+import logging
 import os
 from pathlib import Path
 from subprocess import TimeoutExpired
@@ -15,6 +18,7 @@ from app.voice.engine import IsolatedQwenEngine
 
 
 _worker = Lock()
+_logger = logging.getLogger(__name__)
 
 
 def _configured_engine(adapter: Path | None) -> IsolatedQwenEngine | None:
@@ -63,14 +67,32 @@ def synthesize_heroine(profile: HeroineVoice, text: str) -> bytes:
         raise voice_error(429, '다른 음성을 만들고 있어요. 잠시 뒤에 다시 시도해 주세요.')
     try:
         return profile.engine.synthesize(profile.reference, profile.transcript, text, timeout=60).wav
-    except (OSError, RuntimeError, ValueError, TimeoutExpired) as error:
-        raise voice_error(503, '한서윤 음성을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.') from error
+    except TimeoutExpired as error:
+        _logger.warning('Heroine voice synthesis timed out')
+        raise voice_error(504, '한서윤 V2 음성 생성 시간이 초과됐어요. 잠시 뒤 다시 시도해 주세요.') from error
+    except (OSError, RuntimeError, ValueError) as error:
+        _logger.warning('Heroine voice synthesis failed (%s)', type(error).__name__)
+        raise voice_error(503, '로컬 서버에서 한서윤 V2 음성을 만들지 못했어요.') from error
     finally:
         _worker.release()
 
 
 def voice_error(status: int, message: str) -> HTTPException:
     return HTTPException(status, detail={'code': 'FINAL_VOICE', 'message': message})
+
+
+def capture_first_greeting(directory: Path, line: str, wav: bytes):
+    """Save the same bytes sent to the local game as a candidate for review."""
+    digest = sha256(wav).hexdigest()
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+    filename = 'first-greeting.wav'
+    directory.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=directory, prefix='.pending-') as staging:
+        draft = Path(staging)
+        (draft / filename).write_bytes(wav)
+        manifest = {'clips': [{'file': filename, 'text': line, 'sha256': digest}]}
+        (draft / 'inventory.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
+        draft.rename(directory / f'{stamp}-{digest[:12]}')
 
 
 def synthesize_voice(engine: IsolatedQwenEngine, recording: bytes, transcript: str, text: str) -> bytes:

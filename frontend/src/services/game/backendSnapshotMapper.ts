@@ -1,8 +1,10 @@
 import type { BackendState, BackendMessage, BackendTurn } from '../../types/backendGame';
 import { snapshotSchema, messageSchema } from '../../types/game';
 
+export const backendMessageId = (id: BackendMessage['message_id']) => 'bmsg_' + id;
+
 export function backendMessage(message: BackendMessage) {
-  return messageSchema.parse({ message_id: 'bmsg_' + message.message_id, sequence: message.message_id,
+  return messageSchema.parse({ message_id: backendMessageId(message.message_id), sequence: message.message_id,
     turn_id: message.turn_id, speaker: message.speaker, character_id: message.character_id, content: message.content });
 }
 export function backendSnapshot(state: BackendState, messages: BackendMessage[], requestId = 'local_restore', receipt?: BackendTurn) {

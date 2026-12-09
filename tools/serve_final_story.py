@@ -11,6 +11,9 @@ p.add_argument('--story-provider', choices=('ollama', 'openai'), default=None)
 p.add_argument('--debug-turns', action='store_true', help='Write private turn traces inside this runtime')
 p.add_argument('--story-artwork', action='store_true', help='Enable shared Firestore artwork explicitly')
 p.add_argument('--local-voice', action='store_true', help='Enable explicitly configured local final-story voices')
+p.add_argument('--voice-pack', type=Path, help='Read a locally approved authored voice pack')
+p.add_argument('--shared-story-voice', action='store_true', help='Read the published Firestore voice catalog')
+p.add_argument('--remote-npc-voice', action='store_true', help='Permit authenticated remote requests for confirmed NPC lines')
 p.add_argument('--mock-story', action='store_true', help='Explicit limited UI preview without model inference')
 p.add_argument('--ollama-model', default='qwen3.5:9b', help='Use an existing installed local model')
 p.add_argument('--openai-key-file', type=Path, help='Read a private server-side key file')
@@ -22,6 +25,10 @@ if not 1 <= a.port <= 65535:
     p.error('port outside 1..65535')
 if a.signup_policy and not a.firebase_game:
     p.error('--signup-policy requires --firebase-game')
+if a.shared_story_voice and not a.firebase_game:
+    p.error('--shared-story-voice requires --firebase-game')
+if a.remote_npc_voice and not (a.firebase_game and a.local_voice):
+    p.error('--remote-npc-voice requires --firebase-game and --local-voice')
 env_provider = os.getenv('DUOLINK_STORY_PROVIDER')
 if env_provider is not None and env_provider not in ('ollama', 'openai'):
     p.error('DUOLINK_STORY_PROVIDER must be ollama or openai')
@@ -37,8 +44,9 @@ if a.openai_model is not None and provider != 'openai':
 
 root = a.runtime.expanduser().resolve()
 source = Path(__file__).resolve().parents[1]
-if root == source or source.is_relative_to(root) or root.is_relative_to(source):
-    p.error('runtime must be separate from product source')
+local_demo = source / '.local' / 'firebase-final-demo'
+if root != local_demo and (root == source or source.is_relative_to(root) or root.is_relative_to(source)):
+    p.error('runtime must be separate from product source or use the ignored .local/firebase-final-demo')
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(source / 'backend'))
@@ -94,12 +102,37 @@ if a.story_artwork:
     if not all(os.getenv(name) for name in names):
         p.error('Set both DUOLINK_STORY_ARTWORK_KEY and DUOLINK_STORY_ARTWORK_PROJECT')
     opt_in.update({name: os.environ[name] for name in names})
+if a.voice_pack:
+    pack = a.voice_pack.expanduser().resolve()
+    if not (pack / 'approved_voice.json').is_file():
+        p.error('--voice-pack requires an approved_voice.json manifest')
+    opt_in['DUOLINK_STORY_VOICE_PACK'] = str(pack)
+elif a.local_voice:
+    pack = root / 'voice' / 'approved-heroine'
+    if (pack / 'approved_voice.json').is_file():
+        opt_in['DUOLINK_STORY_VOICE_PACK'] = str(pack)
+if a.shared_story_voice:
+    opt_in['DUOLINK_SHARED_STORY_VOICE'] = '1'
+if a.remote_npc_voice:
+    opt_in['DUOLINK_REMOTE_NPC_VOICE'] = '1'
 if a.local_voice:
-    for name in ('DUOLINK_FINAL_VOICE_PYTHON', 'DUOLINK_FINAL_VOICE_MODEL',
-                 'DUOLINK_FINAL_VOICE_ADAPTER', 'DUOLINK_FINAL_HEROINE_PROFILE'):
-        if not os.getenv(name):
+    opt_in['DUOLINK_FIRST_GREETING_CAPTURE'] = str(root / 'voice' / 'first-greeting-captures')
+    local_install = Path('C:/AI/Qwen3-TTS')
+    lab = source / '.local' / 'voice-lab'
+    voice_assets = {
+        'DUOLINK_FINAL_VOICE_PYTHON': local_install / '.venv' / 'Scripts' / 'python.exe',
+        'DUOLINK_FINAL_VOICE_MODEL': local_install / 'models' / 'Qwen3-TTS-12Hz-0.6B-Base',
+        'DUOLINK_FINAL_VOICE_ADAPTER': lab / 'v1-formal-screen' / 'final-model' / 'adapter.safetensors',
+        'DUOLINK_FINAL_HEROINE_PROFILE': lab / 'v2-formal-screen' / 'service-candidate' / 'model.json',
+    }
+    for name, demo_default in voice_assets.items():
+        configured = os.getenv(name)
+        if configured:
+            path = Path(configured).expanduser().resolve()
+        elif root == local_demo and os.name == 'nt':
+            path = demo_default.resolve()
+        else:
             p.error(f'Set {name} to an existing local voice asset')
-        path = Path(os.environ[name]).expanduser().resolve()
         if not (path.is_dir() if name == 'DUOLINK_FINAL_VOICE_MODEL' else path.is_file()):
             p.error(f'Set {name} to an existing local voice asset')
         opt_in[name] = str(path)

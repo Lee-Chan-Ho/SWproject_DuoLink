@@ -29,7 +29,7 @@ test('login routes by role, protects deep links, persists refresh and logs out',
   await expect(page.getByRole('status')).toContainText('거절 완료');
   await page.getByRole('button', { name: '로그아웃', exact: true }).click();
   await page.goBack();
-  await expect(page.getByRole('heading', { name: '다시 만나 반가워요.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '만나서 반가워요' })).toBeVisible();
   await login(page, '검토 담당자');
   await expect(page.getByRole('heading', { name: '이미지 품질 검토', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: '자산 관리', exact: true })).toHaveCount(0);

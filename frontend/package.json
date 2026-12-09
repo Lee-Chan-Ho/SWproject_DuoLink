@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
+    "build:service": "tsc --noEmit && vite build --mode service",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:ollama": "playwright test --config playwright.ollama.config.ts",

@@ -35,7 +35,10 @@ FINAL_OPERATIONS={
 }
 SUGGESTION_OPERATIONS={('GET','/api/sessions/{session_id}/suggestions'),('POST','/api/sessions/{session_id}/suggestions')}
 TIMELINE_OPERATIONS={('GET','/api/sessions/{session_id}/timeline')}
-FIREBASE_GAME_OPERATIONS={('GET','/api/account/game/latest')}
+FIREBASE_GAME_OPERATIONS={
+ ('GET','/api/account/game/latest'),('GET','/api/account/game/voice'),
+ ('POST','/api/account/game/voice/preview'),('POST','/api/account/game/voice/npc-preview'),
+}
 
 @pytest.fixture(autouse=True)
 def isolate_final_api_opt_ins(monkeypatch):
@@ -51,7 +54,7 @@ def test_default_operations_preserved_and_final_operations_are_opt_in(tmp_path):
 
 @pytest.mark.parametrize('suggestions,narration,accounts,count',[
  (False,False,False,48),(True,False,False,50),(False,True,False,49),
- (False,False,True,49),(True,True,True,52),
+ (False,False,True,52),(True,True,True,55),
 ])
 def test_each_final_opt_in_adds_only_its_explicit_operations(tmp_path,monkeypatch,suggestions,narration,accounts,count):
  for name,value in [('DUOLINK_SUGGESTIONS',suggestions),('DUOLINK_NARRATION',narration),('DUOLINK_FIREBASE_GAME_ACCOUNTS',accounts)]:

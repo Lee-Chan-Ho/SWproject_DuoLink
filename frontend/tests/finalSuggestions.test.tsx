@@ -28,7 +28,7 @@ function viewFixture(id:string,version=0,day=0):FinalView {
  };
 }
 function mockSceneServices(api:FinalBackendApi) {
- vi.spyOn(api,'heroineVoiceAvailable').mockResolvedValue(false);
+ vi.spyOn(api,'voiceStatus').mockResolvedValue({available:false});
  vi.spyOn(api,'artworkManifest').mockResolvedValue({slots:{}});
  vi.spyOn(api,'artworkImage').mockResolvedValue(null);
  vi.spyOn(api,'pendingProfile').mockReturnValue(null);

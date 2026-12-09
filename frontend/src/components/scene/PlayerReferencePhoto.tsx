@@ -78,7 +78,7 @@ export function PlayerReferencePhoto({sessionId, draft, onDraft, onBusy, disable
   const locked = disabled || loading || processing;
   return <fieldset className="final-reference-photo">
     <legend>내 모습 참고 사진 <span>(선택)</span></legend>
-    <p id={inputId + '-note'}>나중에 이야기나 엔딩 이미지를 만들 때 참고할 사진입니다. 이 브라우저에만 저장됩니다.</p>
+    <p id={inputId + '-note'}>나중에 이야기나 엔딩 이미지를 만들 때 참고할 사진입니다.</p>
     {preview && <img src={preview} alt="선택한 내 모습 참고 사진"/>}
     {loading && <p role="status">저장된 사진을 확인하고 있어요…</p>}
     {processing && <p role="status">사진을 처리하고 있어요…</p>}

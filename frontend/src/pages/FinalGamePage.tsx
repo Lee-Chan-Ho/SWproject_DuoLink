@@ -1,11 +1,15 @@
 import {useEffect,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
-import {FinalBackendApi,type FinalView,type FinalVoiceSample} from '../services/game/finalBackend';
+import {createPortal} from 'react-dom';
+import {FinalBackendApi,type FinalView,type FinalVoiceSample,type FinalVoiceStatus} from '../services/game/finalBackend';
 import {playerProfileSchema,type PlayerProfile} from '../types/finalGame';
 import {GameApiError} from '../services/game/api';
 import type {GameMessage} from '../types/game';
-import {backendMessage} from '../services/game/backendSnapshotMapper';
+import {backendMessage,backendMessageId} from '../services/game/backendSnapshotMapper';
+import {finalSceneStill} from '../services/game/finalSceneStills';
 import {useGameVoice} from '../services/voice/useGameVoice';
-import {VoiceSettings} from '../components/voice/VoiceSettings';
+import {dialogueVolume} from '../state/voicePreferences';
+import {BrowserSpeechDriver} from '../services/voice/browserSpeech';
+import {VoiceSettings, VoiceToggles} from '../components/voice/VoiceSettings';
 import {FinalVoiceRecording,findFinalVoiceSample,useFinalVoiceSamples} from '../components/voice/FinalVoiceRecording';
 import {FinalStoryArtwork} from '../components/scene/FinalStoryArtwork';
 import {ChatInput} from '../components/chat/ChatInput';
@@ -22,6 +26,52 @@ export function finalGameDate(day:number) {
 
 const blank:PlayerProfile={name:'',age:23,year:4,semester:2,gender:'undisclosed',major:null,career_goal:null,introduction:null};
 
+type VoiceModelRow = { status: FinalVoiceStatus | null; browserVoice: string | null; refreshing: boolean };
+type VoiceModelSpeaker = 'player' | 'npc';
+type VoiceSelection = Pick<FinalVoiceSample,'profile_id'|'version'> | null;
+
+function readVoiceSelection(storage: Storage | undefined, key: string): VoiceSelection | undefined {
+ try {
+  const value=storage?.getItem(key);
+  return value == null ? undefined : JSON.parse(value);
+ }catch{return undefined;}
+}
+
+function useFinalVoiceModels(api: FinalBackendApi, key: string, sessionId: string) {
+ const [models,setModels]=useState<({key:string}&Record<VoiceModelSpeaker,VoiceModelRow>)|null>(null);
+ const requests=useRef<Partial<Record<VoiceModelSpeaker,AbortController>>>({});
+ const empty={status:null,browserVoice:null,refreshing:Boolean(key)};
+ const current=models?.key===key ? models : {key,player:empty,npc:empty};
+
+ function read(signal:AbortSignal):Promise<VoiceModelRow> {
+  const browserVoice=new BrowserSpeechDriver().voices().find(voice=>/^ko(?:-|_|$)/i.test(voice.lang)&&voice.local)?.name??null;
+  const status=key ? api.voiceStatus(sessionId||null,signal).catch(()=>({available:false})) : Promise.resolve({available:false});
+  return status.then(value=>({status:value,browserVoice,refreshing:false}));
+ }
+ useEffect(()=>{
+  const initial=new AbortController();
+  void read(initial.signal).then(row=>{if(!initial.signal.aborted)setModels({key,player:row,npc:row});});
+  return ()=>{
+   initial.abort();
+   for(const request of Object.values(requests.current))request.abort();
+   requests.current={};
+  };
+ },[api,key,sessionId]);
+
+ function refresh(speaker:VoiceModelSpeaker) {
+  if(current[speaker].refreshing||requests.current[speaker])return;
+  const request=new AbortController();
+  requests.current[speaker]=request;
+  setModels(previous=>previous?.key===key ? {...previous,[speaker]:{...previous[speaker],refreshing:true}} : previous);
+  void read(request.signal).then(row=>{
+   if(request.signal.aborted)return;
+   delete requests.current[speaker];
+   setModels(previous=>previous?.key===key ? {...previous,[speaker]:row} : previous);
+  });
+ }
+ return {...current,refresh};
+}
+
 const openingNarration = [
  '2026년 9월, 대학 생활의 마지막 학기.',
  '졸업을 앞둔 당신에게 찾아온 평범한 하루.',
@@ -30,7 +80,7 @@ const openingNarration = [
  '당신과 그녀의 마지막 학기, 지금 시작됩니다.',
 ];
 
-function OpeningNarrationAudio() {
+function OpeningNarrationAudio({onComplete}:{onComplete:()=>void}) {
  const audio=useRef<HTMLAudioElement>(null);
  const [offerPlay,setOfferPlay]=useState(false);
  useEffect(()=>{
@@ -50,7 +100,7 @@ function OpeningNarrationAudio() {
  },[]);
  return <>
   <audio ref={audio} src={`${import.meta.env.BASE_URL}media/audio/opening-narration.wav`}
-   preload="auto" onPlay={()=>setOfferPlay(false)}/>
+   preload="auto" onPlay={()=>setOfferPlay(false)} onEnded={onComplete} onError={()=>setOfferPlay(false)}/>
   {offerPlay&&<button type="button" className="secondary-button"
    onClick={()=>{void audio.current?.play().catch(()=>{});}}>내레이션 듣기</button>}
  </>;
@@ -59,6 +109,13 @@ function OpeningNarrationAudio() {
 function openingMessage(view: FinalView): GameMessage {
  return {message_id:'final_opening',sequence:0,turn_id:'final_opening',speaker:'CHARACTER',
   character_id:view.state.scene.character_id,content:view.final.opening_reply};
+}
+
+function DialogueSpeaker({name,preparingLabel}:{name:string;preparingLabel?:string}) {
+ return <div className="final-dialogue-speaker">
+  <span className="final-speaker">{name}</span>
+  {preparingLabel&&<span className="final-voice-spinner" role="status" aria-label={preparingLabel} title={preparingLabel}/>}
+ </div>;
 }
 
 function ProfileForm({value,busy,blocked=false,recovery,compact=false,photo,voiceAction,onSave,onCancel}:{value:PlayerProfile,busy:boolean,blocked?:boolean,recovery?:ReactNode,compact?:boolean,photo:ReactNode,voiceAction?:ReactNode,onSave:(p:PlayerProfile)=>void,onCancel?:()=>void}) {
@@ -77,7 +134,7 @@ function ProfileForm({value,busy,blocked=false,recovery,compact=false,photo,voic
    <label>나이<input aria-label="나이" type="number" min={18} max={120} value={profile.age} onChange={e=>setProfile({...profile,age:Number(e.target.value)})}/></label>
   </div>
   {compact ? <details className="final-profile-details">
-   <summary>선택 정보 <span>성별 · 직업 또는 전공 · 희망 진로 · 자기소개</span></summary>
+   <summary>선택 정보</summary>
    <div>{optionalFields}</div>
   </details> : optionalFields}
   {photo}{voiceAction}
@@ -88,67 +145,86 @@ function ProfileForm({value,busy,blocked=false,recovery,compact=false,photo,voic
   </div>
  </form>;
 }
-export function FinalGamePage({api:newApi,storage,accountSave=false}:{api?:FinalBackendApi;storage?:Storage;accountSave?:boolean}) {
+export function FinalGamePage({api:newApi,storage,accountSave=false,accountVoiceScope,voiceTarget,screen='game'}:{api?:FinalBackendApi;storage?:Storage;accountSave?:boolean;accountVoiceScope?:string;voiceTarget?:HTMLElement|null;screen?:'game'|'voice'|'hidden'}) {
  const [api]=useState(()=>newApi??new FinalBackendApi(undefined,storage)),[view,setView]=useState<FinalView|null>(null),[draft,setDraft]=useState(()=>{try{return (storage??sessionStorage).getItem('duolink.final.draft')??'';}catch{return '';}}),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[editing,setEditing]=useState(false),[log,setLog]=useState(false);
  const [recoveryNeeded,setRecoveryNeeded]=useState(false);
  const [starting,setStarting]=useState(false);
- const [openingScene,setOpeningScene]=useState<FinalView|null>(null);
- const narrationHeading=useRef<HTMLHeadingElement>(null);
- useEffect(()=>{if(openingScene)narrationHeading.current?.focus();},[openingScene]);
+ const [narrating,setNarrating]=useState(false);
+ const narrationPanel=useRef<HTMLElement>(null);
+ const sceneHeading=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>{if(narrating)narrationPanel.current?.focus();},[narrating]);
  const [draftPhoto,setDraftPhoto]=useState<Blob|null>(null);
  const [photoBusy,setPhotoBusy]=useState(false);
  const newGameButton=useRef<HTMLButtonElement>(null);
- const [menuOpen,setMenuOpen]=useState(false);
+ const [openMenu,setOpenMenu]=useState<'header'|'chapter'|null>(null);
  const menu=useRef<HTMLDivElement>(null);
  const menuButton=useRef<HTMLButtonElement>(null);
+ const chapterMenu=useRef<HTMLDivElement>(null);
+ const chapterButton=useRef<HTMLButtonElement>(null);
  const [turnAction,setTurnAction]=useState<'sending'|'checking'|null>(null);
  const [recordingOpen,setRecordingOpen]=useState(false);
  const sessionId=view?.state.session_id??'';
- const samples=useFinalVoiceSamples(sessionId);
- const [voiceSelection,setVoiceSelection]=useState<{sessionId:string; sample:Pick<FinalVoiceSample,'profile_id'|'version'>|null}|null>(null);
- const voiceKey=`duolink.final-voice-selection.${sessionId}`;
- let selection=voiceSelection?.sessionId===sessionId?voiceSelection.sample:null;
- if(sessionId&&voiceSelection?.sessionId!==sessionId){
-  try{selection=JSON.parse((storage??sessionStorage).getItem(voiceKey)??'null');}catch{ /* The tab can still select a new sample. */ }
- }
- const clone=findFinalVoiceSample(sessionId,samples,selection);
- const dialogueSession=sessionId||openingScene?.state.session_id||'';
- const [heroineStatus,setHeroineStatus]=useState<{sessionId:string; available:boolean}|null>(null);
- const heroineReady=heroineStatus?.sessionId===dialogueSession;
- const heroineAvailable=heroineReady&&heroineStatus.available;
+ const historyScroll=useRef<HTMLDivElement>(null);
+ const latestMessageId=view?.page.messages.at(-1)?.message_id;
  useEffect(()=>{
-  if(!dialogueSession)return;
-  const request=new AbortController();
-  const update=(available:boolean)=>{if(!request.signal.aborted)setHeroineStatus({sessionId:dialogueSession,available});};
-  void api.heroineVoiceAvailable(dialogueSession,request.signal).then(update,()=>update(false));
-  return ()=>request.abort();
- },[api,dialogueSession]);
+  const panel=historyScroll.current;
+  if(panel)panel.scrollTop=panel.scrollHeight;
+ },[sessionId,narrating,latestMessageId]);
+ let savedSessionId: string | null = null, resumeUnavailable = false;
+ if(!view){
+  try{savedSessionId=api.savedSessionId();}catch{resumeUnavailable=true;}
+ }
+ const dialogueSession=sessionId;
+ const voiceSession=dialogueSession||(screen==='voice' ? savedSessionId : null)||'';
+ const samples=useFinalVoiceSamples(accountVoiceScope??voiceSession);
+ const legacySamples=useFinalVoiceSamples(accountVoiceScope ? voiceSession : '');
+ const [voiceSelection,setVoiceSelection]=useState<{key:string;sample:VoiceSelection}|null>(null);
+ const legacyKey=`duolink.final-voice-selection.${voiceSession}`;
+ const voiceKey=accountVoiceScope ? `duolink.final-voice-selection.${accountVoiceScope}` : legacyKey;
+ let tabStorage: Storage | undefined, selectionStorage: Storage | undefined;
+ try {tabStorage=storage??sessionStorage;selectionStorage=accountVoiceScope ? localStorage : tabStorage;}catch{ /* Selection can still be used in this tab. */ }
+ const selection=voiceSelection?.key===voiceKey ? voiceSelection.sample : readVoiceSelection(selectionStorage,voiceKey);
+ const clone=accountVoiceScope&&selection===undefined&&voiceSession
+  ? findFinalVoiceSample(voiceSession,legacySamples,readVoiceSelection(tabStorage,legacyKey)??null)
+  : findFinalVoiceSample(voiceSession,samples,selection??null);
+ const statusKey=voiceSession||(accountSave&&screen==='voice' ? 'account' : '');
+ const {player:playerModel,npc:npcModel,refresh:refreshVoiceModel}=useFinalVoiceModels(api,statusKey,voiceSession);
+ const heroineReady=npcModel.status!==null;
+ const heroineAvailable=npcModel.status?.heroine_available===true;
+ const cloneAvailable=Boolean(clone&&playerModel.status?.available);
  function selectVoice(sample:FinalVoiceSample|null){
   const selected=sample&&{profile_id:sample.profile_id,version:sample.version};
-  setVoiceSelection({sessionId,sample:selected});
-  try{if(selected)(storage??sessionStorage).setItem(voiceKey,JSON.stringify(selected));else (storage??sessionStorage).removeItem(voiceKey);}catch{ /* In-memory selection remains available. */ }
+  setVoiceSelection({key:voiceKey,sample:selected});
+  try{selectionStorage?.setItem(voiceKey,JSON.stringify(selected));}catch{ /* In-memory selection remains available. */ }
  }
  const {controller,preferences,state:voice}=useGameVoice<FinalVoiceSample>(undefined,storage,{
-  synthesize:(sample,_text,context,signal)=>api.cloneVoice(sample,context,signal),
+  synthesize:(sample,text,context,signal)=>api.cloneVoice(sample,context.messageId==='player-preview' ? {preview:text} : context,signal),
   synthesizeHeroine:(context,signal)=>api.heroineVoice(context,signal),
- },clone,Boolean(clone),heroineAvailable);
+  synthesizeHeroinePreview:(_context,signal)=>api.heroineVoicePreview(signal),
+ },clone,cloneAvailable,heroineAvailable);
  useEffect(()=>{
   controller.setSuspended(recordingOpen);
   return ()=>controller.setSuspended(false);
  },[controller,recordingOpen]);
  const settings=useSyncExternalStore(preferences.subscribe,preferences.getSnapshot);
- const npcEnabled=settings.master_enabled&&settings.npc_enabled;
+ const npcEnabled=dialogueVolume(settings,'CHARACTER')>0;
  const [voiceOpen,setVoiceOpen]=useState(false);
  useEffect(()=>{
-  if(!menuOpen)return;
+  if(screen!=='game'){setLog(false);setOpenMenu(null);}
+  setRecordingOpen(false);
+ },[screen]);
+ useEffect(()=>{
+  if(!openMenu)return;
+  const activeMenu=openMenu==='chapter'?chapterMenu:menu;
+  const activeButton=openMenu==='chapter'?chapterButton:menuButton;
   function closeFromOutside(event:PointerEvent){
-   if(event.target instanceof Node&&!menu.current?.contains(event.target))setMenuOpen(false);
+   if(event.target instanceof Node&&!activeMenu.current?.contains(event.target))setOpenMenu(null);
   }
   function closeFromKeyboard(event:KeyboardEvent){
    if(event.key!=='Escape')return;
    event.preventDefault();
-   setMenuOpen(false);
-   menuButton.current?.focus();
+   setOpenMenu(null);
+   activeButton.current?.focus();
   }
   document.addEventListener('pointerdown',closeFromOutside);
   document.addEventListener('keydown',closeFromKeyboard);
@@ -156,17 +232,18 @@ export function FinalGamePage({api:newApi,storage,accountSave=false}:{api?:Final
    document.removeEventListener('pointerdown',closeFromOutside);
    document.removeEventListener('keydown',closeFromKeyboard);
   };
- },[menuOpen]);
+ },[openMenu]);
  function chooseMenuAction(action:()=>void){
-  setMenuOpen(false);
-  menuButton.current?.focus();
+  (openMenu==='chapter'?chapterButton:menuButton).current?.focus();
+  setOpenMenu(null);
   action();
  }
  const [speech,setSpeech]=useState<{context:string;messages:GameMessage[];opening?:boolean}>({context:'',messages:[]});
  const handledSpeech=useRef<typeof speech|null>(null);
  useEffect(()=>{
   if (handledSpeech.current===speech) return;
-  if (speech.opening&&(!heroineReady||!npcEnabled||!voice.voiceName)) return;
+  if (!heroineReady&&speech.messages.some(message=>message.speaker==='CHARACTER')) return;
+  if (speech.opening&&(!npcEnabled||!voice.voiceName)) return;
   handledSpeech.current=speech;
   controller.consume(speech.context,speech.messages);
  },[controller,speech,heroineReady,npcEnabled,voice.voiceName]);
@@ -194,7 +271,7 @@ export function FinalGamePage({api:newApi,storage,accountSave=false}:{api?:Final
   setView(next);
   setSpeech({context:next.state.session_id+'|'+next.final.scene_mapping.context_id,messages:spoken,opening});
  }
- function leave(){controller.stop();setSpeech({context:'',messages:[]});setView(null);setOpeningScene(null);setEditing(false);setLog(false);setNotice('');setRecoveryNeeded(false);setStarting(false);setDraftPhoto(null);setRecordingOpen(false);}
+ function leave(){controller.stop();setSpeech({context:'',messages:[]});setView(null);setNarrating(false);setEditing(false);setLog(false);setOpenMenu(null);setNotice('');setRecoveryNeeded(false);setStarting(false);setDraftPhoto(null);setRecordingOpen(false);}
  async function start(profile:PlayerProfile){
   const next=await api.createFinal(profile);
   if(draftPhoto){
@@ -204,18 +281,14 @@ export function FinalGamePage({api:newApi,storage,accountSave=false}:{api?:Final
   const fresh=next.state.state_version===0&&next.page.messages.length===0;
   setDraftPhoto(null);
   setStarting(false);
-  if(fresh)setOpeningScene(next);
-  else accept(next);
+  setNarrating(fresh);
+  accept(next);
  }
- function enterFirstScene(){
-  if(!openingScene)return;
-  setOpeningScene(null);
-  accept(openingScene,[openingMessage(openingScene)],true);
- }
- function listenToOpening(){
-  if (!view) return;
-  if (!npcEnabled){setVoiceOpen(true);return;}
-  controller.replay(view.state.session_id+'|'+view.final.scene_mapping.context_id,openingMessage(view));
+ function finishNarration(){
+  if(!view||!narrating)return;
+  setNarrating(false);
+  accept(view,[openingMessage(view)],true);
+  sceneHeading.current?.focus({preventScroll:true});
  }
  async function resume(){const id=api.savedSessionId();if(!id){setNotice(accountSave?'계정에 저장된 이야기가 없습니다.':'이 탭에 저장된 세션이 없습니다.');return;}api.selectSession(id);accept(await api.finalView(id));}
  async function send(retry=false){if(!view||view.state.story.ending_id)return;const id=view.state.session_id,pending=api.pendingRequest(id);
@@ -265,39 +338,91 @@ export function FinalGamePage({api:newApi,storage,accountSave=false}:{api?:Final
   catch { profileStorageError = true; }
  }
  const ending=view?.state.story.ending_id;
- let canResume=false, resumeUnavailable=false;
- if(!view){
-  try{canResume=Boolean(api.savedSessionId());}catch{resumeUnavailable=true;}
- }
+ const canResume=Boolean(savedSessionId);
  const school=['loc_classroom','loc_library','loc_campus'].includes(view?.final.scene_mapping.location_id??'');
  const currentLine=view?.page.messages.findLast(message=>message.speaker==='CHARACTER');
- const fallbackLine=view?.timeline?undefined:currentLine;
  const lastTimelineEntry=view?.timeline?.entries.at(-1);
  const currentTurn=lastTimelineEntry
   ?view!.timeline!.entries.filter(entry=>entry.turn_id===lastTimelineEntry.turn_id):[];
- const openingAction=<button type="button" className="text-button final-opening-action" onClick={listenToOpening}>
-  {npcEnabled?'첫 인사 듣기':'첫 인사 음성 켜기'}
- </button>;
+ const firstMeeting=view?.state.story.active_event_id==='event_01_first_meeting'
+  ||view?.final.scene_mapping.event_id==='event_01_first_meeting';
+ const openingStill=view?.state.story.active_event_id==='event_01_first_meeting'
+  &&view.final.scene_mapping.location_id==='loc_classroom'&&!ending;
+ const locationStill=view&&!ending ? finalSceneStill(view.final.scene_mapping.location_id,view.state.story.active_event_id,view.final.scene_mapping.event_id) : undefined;
+ const situation=view?.final.situation;
+ const showSituation=situation&&!/^저기\s*[.…]*\s*혹시 이번 교양 수업 3조 맞으세요[?？]$/.test(situation.trim());
+ const characterEntrance=speech.opening&&!currentLine&&firstMeeting;
  let pending=false;try{pending=!!view&&!!api.pendingRequest(view.state.session_id);}catch{}
  const profileRecovery = (pendingProfile&&<div className="recovery-actions">
  <p>확인되지 않은 이전 설정 요청이 있습니다. 새 설정을 저장하기 전에 이전 요청을 확인해 주세요.</p>
  <button type="button" disabled={busy} onClick={()=>void run(()=>saveProfile(true))}>이전 설정 요청 다시 확인</button>
  </div>);
+ const quickVoice = voiceTarget && createPortal(<VoiceToggles preferences={preferences}/>,voiceTarget);
+ if(screen==='voice')return <><VoiceSettings preferences={preferences} controller={controller}
+  playerAction={accountVoiceScope&&<div className="voice-actions">
+   <button type="button" className="secondary-button" onClick={()=>setRecordingOpen(true)}>사용자 지정 음성 녹음하기</button>
+   <button type="button" className="secondary-button" aria-label="플레이어 음성 미리듣기" onClick={controller.previewPlayer}>음성 미리듣기</button>
+  </div>}
+  models={{
+  player:{name:cloneAvailable ? (playerModel.status?.player_model==='v1' ? '내 복제 음성 (Qwen3-TTS V1)' : '내 복제 음성 (Qwen3-TTS Base)') : playerModel.browserVoice,
+   refreshing:playerModel.refreshing,refresh:()=>refreshVoiceModel('player')},
+  npc:{name:heroineAvailable ? '한서윤 (Qwen3-TTS V2)' : npcModel.browserVoice,
+   refreshing:npcModel.refreshing,refresh:()=>refreshVoiceModel('npc')},
+ }}/>{recordingOpen&&accountVoiceScope&&<FinalVoiceRecording api={api} sessionId="" samples={samples} active={clone}
+  onUse={selectVoice} onClose={()=>setRecordingOpen(false)}/>}</>;
+ if(screen==='hidden')return quickVoice ?? null;
+ const dialogueStatus=<>
+  {settings.master_volume>0&&voice.notice&&<p className="voice-inline-notice" role="status">{voice.notice}</p>}
+  {!editing&&profileRecovery}
+  {profileStorageError&&<p role="alert">이 탭의 이전 설정 요청을 읽을 수 없습니다.</p>}
+ </>;
+ const timelineTurn=view&&lastTimelineEntry&&currentTurn.length>0&&
+  <div className="final-turn-timeline" aria-label="현재 턴의 대화와 상황" aria-live="polite" tabIndex={0} key={lastTimelineEntry.turn_id}>
+   {currentTurn.map(entry=>{
+    if(entry.kind==='NARRATION')return <article key={entry.order} className="story-narration" aria-label="상황 묘사"><p>{entry.content}</p></article>;
+    const message=view.page.messages.find(item=>item.turn_id===entry.turn_id&&item.speaker===entry.kind&&item.content===entry.content);
+    return <article key={entry.order} className="final-history-message" data-speaker={entry.kind}>
+     <DialogueSpeaker name={entry.kind==='PLAYER'?'나':view.final.character_name}
+      preparingLabel={entry.kind==='CHARACTER'&&message&&voice.preparingMessageId===backendMessageId(message.message_id)?'한서윤 음성 준비 중':undefined}/>
+     <p>{entry.content}</p>
+    </article>;
+   })}
+  </div>;
+ const composer=view&&!narrating&&!ending&&<section className="final-dialogue final-composer" aria-label="자유 대화">
+   {turnAction&&<p className="final-feedback" role="status">{turnAction==='checking'?'이전 답변을 확인하고 있어요…':'서윤이 답장을 쓰고 있어요…'}</p>}
+   {!busy&&pending&&<div className="final-feedback final-recovery" role="status">
+    <p>방금 보낸 대사의 답변을 아직 확인하지 못했어요.</p>
+    <button type="button" className="secondary-button" onClick={()=>void run(()=>send(true))}>이전 답변 확인</button>
+   </div>}
+   {!pending&&notice&&<div className="final-feedback final-recovery" role={recoveryNeeded?'alert':'status'}>
+    <p>{notice}</p>
+    {recoveryNeeded&&<button type="button" className="secondary-button" onClick={()=>void run(async()=>accept(await api.finalView(view.state.session_id)))}>현재 장면 다시 불러오기</button>}
+   </div>}
+   <div className="final-suggestion-area">
+    <FinalSuggestions api={api} sessionId={view.state.session_id} version={view.state.state_version}
+     disabled={busy||pending} onChoose={changeDraft}/>
+   </div>
+   <ChatInput id="final-dialogue-input" label="대화 입력" maxLength={2000} focusOnUnlock={false}
+    value={draft} locked={busy||pending} onChange={changeDraft} onSubmit={()=>void run(()=>send())}/>
+  {dialogueStatus}
+ </section>;
+ const sceneCaption=view&&<>
+  <span className="final-chapter-caption">챕터 {view.final.chapter}<span className="final-chapter-title"> · {view.final.chapter_title}</span></span>
+  <span className="final-location-name">{view.final.location_name}</span>
+  <span className="final-chapter-caption" aria-label="현재 게임 날짜">{finalGameDate(view.final.day)}</span>
+  {view.final.scene_mapping.remote&&<span className="final-chapter-caption">각자의 공간에서 연락 중</span>}
+ </>;
  return <div className="app-shell final-game">
-  <header className="app-header">
+  {!accountSave&&<header className="app-header">
    <button className="wordmark" disabled={busy} onClick={leave}>DUOLINK</button>
    <div className="header-right">
     <div className="final-menu" ref={menu}>
      <button ref={menuButton} type="button" className="final-menu-toggle" aria-label="메뉴"
-      aria-expanded={menuOpen} aria-controls="final-game-menu" onClick={()=>setMenuOpen(open=>!open)}>
+      aria-expanded={openMenu==='header'} aria-controls="final-game-menu" onClick={()=>setOpenMenu(open=>open==='header'?null:'header')}>
       <LineIcon name="menu"/>
      </button>
-     <nav id="final-game-menu" className="final-menu-panel" aria-label="게임 메뉴" hidden={!menuOpen}>
+     <nav id="final-game-menu" className="final-menu-panel" aria-label="게임 메뉴" hidden={openMenu!=='header'}>
       <button type="button" onClick={()=>chooseMenuAction(()=>setVoiceOpen(true))}>음성 설정</button>
-      {view&&<>
-       <button type="button" disabled={busy} onClick={()=>chooseMenuAction(()=>setEditing(true))}>플레이어 설정</button>
-       <button type="button" disabled={busy} onClick={()=>chooseMenuAction(leave)}>새 게임</button>
-      </>}
       {import.meta.env.DEV&&!accountSave&&<div className="final-menu-dev">
        <span>개발 메뉴</span>
        <a href="?scenario=director_demo">기존 데모 열기</a>
@@ -305,17 +430,10 @@ export function FinalGamePage({api:newApi,storage,accountSave=false}:{api?:Final
      </nav>
     </div>
    </div>
-  </header>
+  </header>}
  {!view?<main className="final-welcome">
   <img className="final-welcome-image" src="/media/backgrounds/school-courtyard-v1.png" alt="" fetchPriority="high"/>
-  {openingScene?<section className="final-narration" aria-labelledby="final-narration-title">
-   <h1 id="final-narration-title" ref={narrationHeading} tabIndex={-1}>오프닝</h1>
-   <div className="final-narration-text">{openingNarration.map(line=><p key={line}>{line}</p>)}</div>
-   <div className="final-welcome-actions">
-    <OpeningNarrationAudio/>
-    <button type="button" className="primary-button" onClick={enterFirstScene}>첫 장면으로</button>
-   </div>
-  </section>:<div className="final-welcome-content">
+  <div className="final-welcome-content">
    <section className="final-welcome-story" aria-labelledby="final-welcome-title">
     <h1 id="final-welcome-title">우리의<br/><em>마지막 학기</em></h1>
     <p>졸업을 앞둔 마지막 학기, 교양 수업에서 한서윤을 만납니다. 두 사람의 이야기는 당신의 대화로 이어집니다.</p>
@@ -329,77 +447,86 @@ export function FinalGamePage({api:newApi,storage,accountSave=false}:{api?:Final
     photo={<PlayerReferencePhoto draft={draftPhoto} onDraft={setDraftPhoto} onBusy={setPhotoBusy} disabled={busy}/>}
     onSave={p=>void run(()=>start(p))}
     onCancel={()=>{setStarting(false);setDraftPhoto(null);setNotice('');requestAnimationFrame(()=>newGameButton.current?.focus());}}/>}
-  </div>}
+  </div>
  </main>
  :<main className="game-layout final-play" data-setting={school&&!ending?'school':'default'}>
   <section className="scene-stage backend-stage final-stage" aria-label="현재 장면">
    {!view.final.scene_mapping.remote&&<FinalStoryArtwork key={view.final.scene_mapping.context_id} api={api}
-    session={view.state.session_id} context={view.final.scene_mapping.context_id}/>}
+    session={view.state.session_id} context={view.final.scene_mapping.context_id}
+    backgroundOnly={narrating} characterEntrance={characterEntrance} openingStill={openingStill} locationStill={locationStill}/>}
    <div className="final-stage-tools">
-    <div className="final-scene-info">
-     <p>챕터 {view.final.chapter}<span className="final-chapter-title"> · {view.final.chapter_title}</span></p>
-     <h1>{view.final.location_name}</h1>
-     <p aria-label="현재 게임 날짜">{finalGameDate(view.final.day)}</p>
-     {view.final.scene_mapping.remote&&<p>각자의 공간에서 연락 중</p>}
+    <div className="final-scene-info" ref={chapterMenu}>
+     <h1 ref={sceneHeading} tabIndex={-1} aria-label={view.final.location_name}>
+      {narrating?<span className="final-chapter-label">{sceneCaption}</span>:
+       <button type="button" ref={chapterButton} className="final-chapter-toggle" aria-label={`챕터 ${view.final.chapter}`}
+       aria-expanded={openMenu==='chapter'} aria-controls="final-chapter-menu"
+       onClick={()=>setOpenMenu(open=>open==='chapter'?null:'chapter')}>
+        {sceneCaption}
+       </button>}
+     </h1>
+     {!narrating&&<div id="final-chapter-menu" className="final-menu-panel final-chapter-panel" hidden={openMenu!=='chapter'}>
+      <button type="button" disabled={busy} onClick={()=>chooseMenuAction(leave)}>새 게임</button>
+      <button type="button" aria-haspopup="dialog" onClick={()=>chooseMenuAction(()=>setLog(true))}>LOG · 대화 기록</button>
+     </div>}
     </div>
-    <button type="button" className="secondary-button" aria-haspopup="dialog" onClick={()=>setLog(true)}>LOG · 대화 기록</button>
+    {!narrating&&<button type="button" className="final-menu-toggle" aria-label="플레이어 설정"
+     disabled={busy} onClick={()=>setEditing(true)}><LineIcon name="settings"/></button>}
    </div>
-   {!ending&&view.final.situation&&<p className="final-situation">{view.final.situation}</p>}
-  </section>
-  <section className="final-dialogue" aria-label={ending?'이야기 결말':'자유 대화'}>
-   {ending&&<h2 className="final-ending-title">{({NORMAL:'노말 엔딩',BAD:'배드 엔딩',HAPPY:'해피 엔딩'})[ending]}</h2>}
-   {currentTurn.length>0?<div className="final-turn-timeline" aria-label="현재 턴의 대화와 상황" aria-live="polite" tabIndex={0} key={lastTimelineEntry!.turn_id}>
-    {currentTurn.map(entry=>entry.kind==='NARRATION'
-     ?<article key={entry.order} className="story-narration" aria-label="상황 묘사"><p>{entry.content}</p></article>
-     :<article key={entry.order} className="final-current-line">
-       <div className="final-line-heading"><span className="final-speaker">{entry.kind==='PLAYER'?'나':view.final.character_name}</span></div>
-       <div className="final-line-body"><p>{entry.content}</p></div>
-      </article>)}
-   </div>:(fallbackLine||!ending)&&<article className="final-current-line">
-    <div className="final-line-heading">
-     <span className="final-speaker">{view.final.character_name}</span>
-     {!fallbackLine&&openingAction}
+   {narrating?<section className="final-narration" aria-label="내레이션" ref={narrationPanel} tabIndex={-1}>
+    <div className="final-narration-text">{openingNarration.map(line=><p key={line}>{line}</p>)}</div>
+    <div className="final-narration-actions">
+     <OpeningNarrationAudio onComplete={finishNarration}/>
+     <button type="button" className="secondary-button" onClick={finishNarration}>내레이션 건너뛰기</button>
     </div>
-    <div className="final-line-body" aria-live="polite" aria-label="현재 대사" tabIndex={0}
-     key={fallbackLine?.message_id??'opening'}><p>{fallbackLine?.content??view.final.opening_reply}</p></div>
-   </article>}
-   {ending ? <div className="final-ending-actions">
+   </section>:!ending&&<>
+    <aside className="final-dialogue final-history" aria-label="채팅 내역">
+     {showSituation&&<p className="final-situation">{situation}</p>}
+     <div className="final-history-scroll" role="log" aria-label="최근 대화" ref={historyScroll} tabIndex={0}>
+      <ol>
+       {view.page.next_before_id===null&&<li className="final-history-message">
+        <DialogueSpeaker name={view.final.character_name}
+         preparingLabel={voice.preparingMessageId==='final_opening'?'첫인사 음성 준비 중':undefined}/>
+        <p>{view.final.opening_reply}</p>
+       </li>}
+       {view.page.messages.filter(message=>message.turn_id!==lastTimelineEntry?.turn_id).map(message=><li className="final-history-message" data-speaker={message.speaker} key={message.message_id}>
+        <DialogueSpeaker name={message.speaker==='PLAYER'?'나':view.final.character_name}
+         preparingLabel={message.speaker==='CHARACTER'&&voice.preparingMessageId===backendMessageId(message.message_id)?'한서윤 음성 준비 중':undefined}/>
+        <p>{message.content}</p>
+       </li>)}
+      </ol>
+      {timelineTurn}
+     </div>
+    </aside>
+    {composer}
+   </>}
+  </section>
+  {ending&&<section className="final-dialogue" aria-label="이야기 결말">
+   <h2 className="final-ending-title">{({NORMAL:'노말 엔딩',BAD:'배드 엔딩',HAPPY:'해피 엔딩'})[ending]}</h2>
+   {timelineTurn||(currentLine&&<article className="final-current-line">
+    <DialogueSpeaker name={view.final.character_name}
+     preparingLabel={voice.preparingMessageId===backendMessageId(currentLine.message_id)?'한서윤 음성 준비 중':undefined}/>
+    <div className="final-line-body" aria-label="현재 대사" tabIndex={0}><p>{currentLine.content}</p></div>
+   </article>)}
+   <div className="final-ending-actions">
     <p>마지막 대사와 기록은 계속 확인할 수 있습니다.</p>
     <button type="button" className="secondary-button" onClick={leave}>처음으로</button>
-   </div> : <>
-    {turnAction&&<p className="final-feedback" role="status">{turnAction==='checking'?'이전 답변을 확인하고 있어요…':'서윤이 답장을 쓰고 있어요…'}</p>}
-    {!busy&&pending&&<div className="final-feedback final-recovery" role="status">
-     <p>방금 보낸 대사의 답변을 아직 확인하지 못했어요.</p>
-     <button type="button" className="secondary-button" onClick={()=>void run(()=>send(true))}>이전 답변 확인</button>
-    </div>}
-    {!pending&&notice&&<div className="final-feedback final-recovery" role={recoveryNeeded?'alert':'status'}>
-     <p>{notice}</p>
-     {recoveryNeeded&&<button type="button" className="secondary-button" onClick={()=>void run(async()=>accept(await api.finalView(view.state.session_id)))}>현재 장면 다시 불러오기</button>}
-    </div>}
-    <div className="final-suggestion-area">
-     <FinalSuggestions api={api} sessionId={view.state.session_id} version={view.state.state_version}
-      disabled={busy||!!ending||pending} onChoose={changeDraft}/>
-    </div>
-    <ChatInput id="final-dialogue-input" label="대화 입력" maxLength={2000} focusOnUnlock={false}
-     value={draft} locked={busy||pending} onChange={changeDraft} onSubmit={()=>void run(()=>send())}/>
-   </>}
-   {settings.master_enabled&&voice.notice&&<p className="voice-inline-notice" role="status">{voice.notice}</p>}
-   {!editing&&profileRecovery}
-   {profileStorageError&&<p role="alert">이 탭의 이전 설정 요청을 읽을 수 없습니다.</p>}
-  </section>
+   </div>
+   {dialogueStatus}
+  </section>}
   {editing&&<ProfileForm key={view.state.session_id} value={view.final.profile??blank} busy={busy}
    blocked={pendingProfile||profileStorageError||photoBusy} recovery={profileRecovery} onCancel={()=>setEditing(false)}
    photo={<PlayerReferencePhoto sessionId={view.state.session_id} onBusy={setPhotoBusy} disabled={busy}/>}
-   voiceAction={<button type="button" className="secondary-button final-voice-open" onClick={()=>setRecordingOpen(true)}>내 목소리 녹음하기</button>}
+   voiceAction={!accountVoiceScope&&<button type="button" className="secondary-button final-voice-open" onClick={()=>setRecordingOpen(true)}>내 목소리 녹음하기</button>}
    onSave={p=>void run(()=>saveProfile(false,p))}/>}
   {log&&<LogDialog store={api} sessionId={view.state.session_id} characterName={view.final.character_name}
-   opening={{content:view.final.opening_reply,action:openingAction}}
+   opening={view.final.opening_reply}
    timeline={view.timeline?{stateVersion:view.state.state_version,initialPage:view.timeline,
     loadPage:before=>api.timeline(view.state.session_id,before)}:undefined}
    onClose={()=>setLog(false)}/>}
  </main>}
  {voiceOpen&&<VoiceSettings preferences={preferences} controller={controller} onClose={()=>setVoiceOpen(false)}/>}
- {recordingOpen&&view&&<FinalVoiceRecording key={sessionId} api={api} sessionId={sessionId} samples={samples} active={clone}
+ {quickVoice}
+ {!accountVoiceScope&&recordingOpen&&view&&<FinalVoiceRecording key={sessionId} api={api} sessionId={sessionId} samples={samples} active={clone}
   onUse={selectVoice} onClose={()=>setRecordingOpen(false)}/>}
  {!view&&notice&&<p className="notice" role="alert">{notice}</p>}{api.saveNotice&&<p role="alert">{api.saveNotice}</p>}<footer>{accountSave?'진행 상황은 내 계정에 저장됩니다.':'진행 상황은 이 탭에 저장됩니다.'}</footer></div>;
 }

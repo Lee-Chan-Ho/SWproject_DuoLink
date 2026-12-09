@@ -97,7 +97,7 @@ def create_app(
             raise ValueError('Firebase game accounts require the final story API')
         app.include_router(account_router, prefix='/api')
     if enable_final_api:
-        from app.api.final_sessions import router as final_router
+        from app.api.final_sessions import account_voice_router, router as final_router
         app.include_router(final_router,prefix='/api')
         recommendations=os.getenv('DUOLINK_SUGGESTIONS','0')
         if recommendations not in {'0','1'}:raise ValueError('DUOLINK_SUGGESTIONS must be 0 or 1')
@@ -109,4 +109,6 @@ def create_app(
         if narration=='1':
             from app.api.final_sessions import narration_router
             app.include_router(narration_router,prefix='/api')
+        if firebase_game_accounts:
+            app.include_router(account_voice_router, prefix='/api')
     return app

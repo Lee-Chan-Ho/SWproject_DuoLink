@@ -9,10 +9,10 @@ const scripts = [
   { id: 'reflection', name: '차분한 이야기', text: '잠깐 조용한 곳에 앉아 쉬어도 괜찮아요. 서두르지 말고, 마음이 편해지면 그때 천천히 이야기해 주세요.' },
 ] as const;
 
-export function useFinalVoiceSamples(sessionId: string) {
-  const greeting = useVoiceProfile(`${sessionId}:final-voice:${scripts[0].id}`);
-  const excitement = useVoiceProfile(`${sessionId}:final-voice:${scripts[1].id}`);
-  const reflection = useVoiceProfile(`${sessionId}:final-voice:${scripts[2].id}`);
+export function useFinalVoiceSamples(scope: string) {
+  const greeting = useVoiceProfile(`${scope}:final-voice:${scripts[0].id}`);
+  const excitement = useVoiceProfile(`${scope}:final-voice:${scripts[1].id}`);
+  const reflection = useVoiceProfile(`${scope}:final-voice:${scripts[2].id}`);
   return [greeting, excitement, reflection] as const;
 }
 
@@ -54,7 +54,7 @@ export function FinalVoiceRecording({ api, sessionId, samples, active, onUse, on
   }, []);
   useEffect(() => {
     const abort = new AbortController();
-    void api.voiceAvailable(sessionId, abort.signal)
+    void api.voiceAvailable(sessionId || null, abort.signal)
       .then(value => { if (!abort.signal.aborted) setAvailable(value); })
       .catch(() => { if (!abort.signal.aborted) setAvailable(false); });
     return () => abort.abort();
@@ -85,16 +85,20 @@ export function FinalVoiceRecording({ api, sessionId, samples, active, onUse, on
   return <dialog className="voice-dialog final-voice-dialog" ref={dialog} aria-labelledby={heading}
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <div className="voice-header"><h2 id={heading}>내 목소리 녹음하기</h2>
-      <button type="button" className="text-button" ref={close} onClick={onClose}>닫기 ×</button></div>
+      <button type="button" className="text-button" ref={close} aria-label="녹음 창 닫기" onClick={onClose}>×</button></div>
     {!consent ? <>
       <h3>녹음 전 안내</h3>
       <p>대사를 하나 골라 읽고 저장하면 복제 음성을 만들어 볼 수 있어요. 원하는 문장을 입력해 내 목소리와 비교하고, 새로 보내는 채팅에도 적용할 수 있습니다.</p>
-      <p>녹음은 이 게임의 브라우저 저장소에 남습니다. 복제할 때만 이 PC의 로컬 음성 서버에서 처리하고 임시 파일을 지웁니다. 저장된 녹음은 대사별로 삭제할 수 있어요.</p>
-      <button type="button" className="secondary-button" onClick={() => {
-        const first = samples.findIndex(sample => sample.profile);
-        if (first >= 0) setIndex(first);
-        setConsent(true);
-      }}>본인 음성 녹음·로컬 처리에 동의하고 계속</button>
+      <p>녹음 원본은 지금 사용하는 브라우저에 저장돼요. 미리듣기나 채팅의 복제 음성을 만들 때마다 녹음을 로컬 음성 서버로 보내고, 서버는 합성이 끝나면 임시 파일을 지워요.</p>
+      <p>녹음은 클라우드에 업로드되지 않으며, 이 화면에서 대사별로 삭제할 수 있어요.</p>
+      <div className="voice-actions">
+        <button type="button" className="secondary-button" onClick={() => {
+          const first = samples.findIndex(sample => sample.profile);
+          if (first >= 0) setIndex(first);
+          setConsent(true);
+        }}>본인 음성 녹음·로컬 처리에 동의하고 계속</button>
+        <button type="button" className="secondary-button final-voice-consent-close" onClick={onClose}>닫기</button>
+      </div>
       {active && <button type="button" className="text-button" onClick={() => onUse(null)}>채팅에서 복제 음성 끄기</button>}
     </> : <>
       <ol className="final-voice-scripts" aria-label="녹음 대사">
@@ -127,7 +131,7 @@ export function FinalVoiceRecording({ api, sessionId, samples, active, onUse, on
           <button type="button" className="secondary-button" disabled={recording || busy || active?.blob === result.sample.blob}
             onClick={() => onUse(result.sample)}>내 채팅에 이 목소리 사용하기</button>
         </>}
-        {active && <div><p role="status">이번 플레이에 복제 목소리를 선택했어요. 게임 메뉴의 음성 설정에서 전체 음성과 플레이어 음성을 켜면 적용됩니다.</p>
+        {active && <div><p role="status">복제 목소리를 선택했어요. 음성 설정에서 플레이어 음성을 켜고 마스터·플레이어 음량을 조절할 수 있어요.</p>
           <button type="button" className="text-button" onClick={() => onUse(null)}>채팅에서 복제 음성 끄기</button></div>}
         {available === false && <p role="status">로컬 음성 모델 연결을 확인하지 못했어요. 녹음과 저장은 계속할 수 있습니다.</p>}
         {error && <p role="alert">{error}</p>}

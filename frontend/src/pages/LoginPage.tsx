@@ -18,7 +18,7 @@ export function LoginPage({ onLogin, onAuthenticate, notice, onDismissNotice, de
   return <AccountEntryLayout>
       {message && <aside className="login-error"><div role="alert"><strong>{demo ? '로그인할 수 없습니다.' : '서버에 로그인할 수 없습니다.'}</strong><p>{message}</p></div>
         <button type="button" aria-label="로그인 오류 닫기" onClick={() => { setError(''); onDismissNotice?.(); }}>×</button></aside>}
-      {demo && <span className="preview-pill">목 데이터 미리보기</span>}<h2 id="login-title">다시 만나 반가워요.</h2><p>계정에 로그인하고 이야기를 이어가세요.</p>
+      {demo && <span className="preview-pill">목 데이터 미리보기</span>}<h2 id="login-title">만나서 반가워요</h2><p>계정에 로그인하고 이야기를 이어가세요.</p>
       <form onSubmit={async event => { event.preventDefault(); if (busy) return; setBusy(true); setError(''); try { if (onAuthenticate) await onAuthenticate(email, password); else onLogin?.(loginMock(email, password)); } catch (failure) { setError(failure instanceof Error ? failure.message : '로그인할 수 없습니다.'); } finally { setBusy(false); } }}>
         <label>이메일<input type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} placeholder={demo ? 'name@duolink.test' : undefined} /></label>
         <label>비밀번호<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="비밀번호를 입력하세요" /></label>

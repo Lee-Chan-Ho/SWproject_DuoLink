@@ -4,7 +4,7 @@ import { FinalBackendApi } from '../services/game/finalBackend';
 import { accountStorage, type MockAccount } from '../services/mockAuth';
 import { FinalGamePage } from '../pages/FinalGamePage';
 
-export function FirebaseFinalGame({ account }: { account: MockAccount }) {
+export function FirebaseFinalGame({ account, voiceTarget, screen }: { account: MockAccount; voiceTarget: HTMLElement | null; screen: 'game' | 'voice' | 'hidden' }) {
   const [runtime] = useState(() => {
     const storage = accountStorage({ ...account, id: 'firebase-final:' + account.id }, sessionStorage);
     const authenticatedFetch: typeof fetch = async (path, init) => {
@@ -23,16 +23,19 @@ export function FirebaseFinalGame({ account }: { account: MockAccount }) {
     return {storage, api: new FinalBackendApi(authenticatedFetch, storage)};
   });
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [retry, setRetry] = useState(0);
   useEffect(() => {
+    if (screen === 'hidden' || state !== 'loading') return;
     let current = true;
     void runtime.api.loadAccountSave().then(() => { if (current) setState('ready'); })
       .catch(() => { if (current) setState('error'); });
     return () => { current = false; };
-  }, [runtime, retry]);
+  }, [runtime, screen, state]);
 
-  if (state === 'loading') return <main className="portal-denied" role="status">계정의 게임 저장을 확인하고 있습니다.</main>;
-  if (state === 'error') return <main className="portal-denied"><p role="alert">게임 저장을 확인하지 못했습니다. 로그인 상태와 게임 서버 연결을 확인해 주세요.</p>
-    <button type="button" onClick={() => { setState('loading'); setRetry(value => value + 1); }}>다시 확인</button></main>;
-  return <FinalGamePage api={runtime.api} storage={runtime.storage} accountSave />;
+  return <>
+    <FinalGamePage api={runtime.api} storage={runtime.storage} accountSave accountVoiceScope={`firebase:${account.id}`} voiceTarget={voiceTarget}
+      screen={screen === 'game' && state !== 'ready' ? 'hidden' : screen} />
+    {screen === 'game' && state === 'loading' && <main className="portal-denied" role="status">계정의 게임 저장을 확인하고 있습니다.</main>}
+    {screen === 'game' && state === 'error' && <main className="portal-denied"><p role="alert">게임 저장을 확인하지 못했습니다. 로그인 상태와 게임 서버 연결을 확인해 주세요.</p>
+      <button type="button" onClick={() => setState('loading')}>다시 확인</button></main>}
+  </>;
 }

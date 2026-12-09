@@ -25,12 +25,13 @@ it('opens the final story after Firebase login and checks owned saves through a 
   const id = 'a'.repeat(32);
   identity.user = { ...user('first'), getIdToken: vi.fn(async () => 'fixture-firebase-id-token') } as unknown as User;
   history.replaceState(null, '', '/login');
-  const fetcher = vi.fn(async () => Response.json({session_id: id}));
+  const fetcher = vi.fn(async (_url: RequestInfo | URL) => Response.json({session_id: id}));
   vi.stubGlobal('fetch', fetcher);
   render(<FirebasePortal finalStory />);
   expect(await screen.findByRole('button', {name:'내 이야기 이어하기'})).toBeTruthy();
   expect(screen.queryByText('Firebase 인증')).toBeNull();
-  fireEvent.click(screen.getByRole('button', {name:'메뉴'}));
+  expect(screen.queryByRole('button', {name:'메뉴'})).toBeNull();
+  expect(screen.queryByRole('button', {name:'DUOLINK'})).toBeNull();
   expect(screen.queryByText('개발 메뉴')).toBeNull();
   expect(location.pathname).toBe('/game');
   expect(location.search).toBe('');
@@ -41,6 +42,30 @@ it('opens the final story after Firebase login and checks owned saves through a 
   const archived = sessionStorage.getItem('duolink.preview.firebase-final:first.duolink.backend-session.v1.local-preview.'+id);
   expect(archived).toContain('firebase-account');
   expect(archived).not.toContain('fixture-firebase-id-token');
+  fireEvent.click(screen.getByRole('button', {name:'사용자 메뉴'}));
+  fireEvent.click(screen.getByRole('button', {name:'음성 설정'}));
+  fireEvent.change(screen.getByRole('slider', {name:'마스터 음량'}), {target:{value:'45'}});
+  fireEvent.click(screen.getByRole('link', {name:'계정 정보'}));
+  await screen.findByRole('heading', {name:'내 계정'});
+  fireEvent.click(screen.getByRole('link', {name:'음성 설정'}));
+  expect(location.pathname).toBe('/account/voice');
+  expect(screen.getByRole<HTMLInputElement>('slider', {name:'마스터 음량'}).value).toBe('45');
+  const npcControls = screen.getByRole('checkbox', {name:'NPC 음성'}).parentElement!.parentElement!;
+  expect(within(npcControls).getByRole('button', {name:'NPC 음성 미리듣기'})).toBeTruthy();
+  expect(screen.queryByRole('button', {name:'기본 한국어 미리듣기'})).toBeNull();
+  const recordVoice = screen.getByRole('button', {name:'사용자 지정 음성 녹음하기'});
+  expect(recordVoice.nextElementSibling).toBe(screen.getByRole('button', {name:'플레이어 음성 미리듣기'}));
+  fireEvent.click(recordVoice);
+  const recording = screen.getByRole('dialog', {name:'내 목소리 녹음하기'});
+  const consent = within(recording).getByRole('button', {name:/녹음·로컬 처리에 동의/});
+  const close = within(recording).getByRole('button', {name:'닫기'});
+  expect(consent.nextElementSibling).toBe(close);
+  expect(within(recording).getByRole('button', {name:'녹음 창 닫기'}).textContent).toBe('×');
+  fireEvent.click(close);
+  expect(screen.queryByRole('dialog', {name:'내 목소리 녹음하기'})).toBeNull();
+  fireEvent.click(screen.getByRole('link', {name:'DUOLINK 홈'}));
+  expect(await screen.findByRole('button', {name:'내 이야기 이어하기'})).toBeTruthy();
+  expect(fetcher.mock.calls.filter(([url]) => url === '/api/account/game/latest')).toHaveLength(1);
 });
 
 it('sends signed-out final game visitors to login without requesting saved games', async () => {
@@ -48,7 +73,7 @@ it('sends signed-out final game visitors to login without requesting saved games
   const fetcher = vi.fn();
   vi.stubGlobal('fetch', fetcher);
   render(<FirebasePortal finalStory />);
-  expect(await screen.findByRole('heading', {name:'다시 만나 반가워요.'})).toBeTruthy();
+  expect(await screen.findByRole('heading', {name:'만나서 반가워요'})).toBeTruthy();
   expect(location.pathname).toBe('/login');
   expect(fetcher).not.toHaveBeenCalled();
 });
@@ -150,19 +175,26 @@ it('lands an administrator on the user screen and switches to management and bac
   expect(loadFirebaseSession).toHaveBeenCalledTimes(1); expect(firebaseLogout).not.toHaveBeenCalled();
 });
 
-it('groups personal assets under account navigation while retaining the authenticated session', async () => {
+it('redirects a general user from personal assets without ending their session', async () => {
   render(<FirebasePortal />);
   await screen.findByRole('button', { name: /새로운 이야기 시작/ });
+  expect(screen.queryByRole('link', { name: '사용자 화면' })).toBeNull();
   expect(screen.queryByRole('link', { name: '계정 화면' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '계정 화면 열기' }));
   await screen.findByRole('heading', { name: '내 계정', level: 1 });
   const menu = within(screen.getByRole('navigation', { name: '계정 화면 메뉴' }));
-  fireEvent.click(menu.getByRole('link', { name: '내 자산' }));
-  expect(await screen.findByRole('heading', { name: '내 자산', level: 1 })).toBeTruthy();
-  expect(window.location.pathname).toBe('/assets');
+  expect(menu.queryByRole('link', { name: '내 자산' })).toBeNull();
+  expect(screen.queryByText(/등록된 이미지는 내 자산/)).toBeNull();
+  await act(async () => {
+    history.pushState(null, '', '/assets');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  expect(await screen.findByRole('heading', { name: '내 계정', level: 1 })).toBeTruthy();
+  expect(window.location.pathname).toBe('/account');
   expect(screen.getByRole('button', { name: '계정 화면 열기' }).getAttribute('aria-current')).toBe('page');
-  fireEvent.click(screen.getByRole('link', { name: '계정 정보' }));
-  await screen.findByRole('heading', { name: '내 계정', level: 1 });
+  fireEvent.click(screen.getByRole('link', { name: 'DUOLINK 홈' }));
+  await screen.findByRole('button', { name: /새로운 이야기 시작/ });
+  expect(window.location.pathname).toBe('/game');
   expect(firebaseLogout).not.toHaveBeenCalled();
 });
 
@@ -194,17 +226,17 @@ it('renders a real account summary on direct account navigation without mock des
 });
 
 it('isolates all three voice preferences by UID, restores them for the same UID and ignores legacy global settings', () => {
-  const legacy = new VoicePreferencesStore(localStorage); legacy.set('master_enabled', true); legacy.set('npc_enabled', false);
+  const legacy = new VoicePreferencesStore(localStorage); legacy.set('master_volume', 45); legacy.set('npc_enabled', false);
   const storage = (id: string) => accountStorage({ id: 'firebase_' + id, name: id, email: '', role: 'PLAYER' });
   const store = new GameStore(new MockGameApi());
   const a = renderHook(() => useGameVoice(store, storage('first')));
-  expect(a.result.current.preferences.getSnapshot()).toEqual({ master_enabled: false, player_enabled: true, npc_enabled: true });
-  act(() => { a.result.current.preferences.set('master_enabled', true); a.result.current.preferences.set('player_enabled', false); });
+  expect(a.result.current.preferences.getSnapshot()).toEqual({ master_volume: 0, player_enabled: true, player_volume: 100, npc_enabled: true, npc_volume: 100 });
+  act(() => { a.result.current.preferences.set('master_volume', 45); a.result.current.preferences.set('player_enabled', false); });
   a.unmount();
   const b = renderHook(() => useGameVoice(store, storage('second')));
-  expect(b.result.current.preferences.getSnapshot()).toEqual({ master_enabled: false, player_enabled: true, npc_enabled: true }); b.unmount();
+  expect(b.result.current.preferences.getSnapshot()).toEqual({ master_volume: 0, player_enabled: true, player_volume: 100, npc_enabled: true, npc_volume: 100 }); b.unmount();
   const restored = renderHook(() => useGameVoice(store, storage('first')));
-  expect(restored.result.current.preferences.getSnapshot()).toEqual({ master_enabled: true, player_enabled: false, npc_enabled: true });
+  expect(restored.result.current.preferences.getSnapshot()).toEqual({ master_volume: 45, player_enabled: false, player_volume: 100, npc_enabled: true, npc_volume: 100 });
 });
 
 it('keeps signup reachable when the Firebase final-story mode is active', async () => {
