@@ -15,6 +15,8 @@ export type ArtworkSlot = typeof artworkSlots[number];
 const artworkSchema = z.strictObject({
  slots: z.partialRecord(z.enum(artworkSlots), z.string()), pending: z.boolean().optional(),
 });
+const voiceStatusSchema = z.object({ available: z.boolean(), player_model: z.literal('v1').optional(), heroine_available: z.boolean().optional() });
+export type FinalVoiceStatus = z.infer<typeof voiceStatusSchema>;
 
 export class FinalBackendApi extends BackendGameApi {
  constructor(fetcher?: typeof fetch, private readonly scopedStorage?: Storage, turnTimeout?: number) {
@@ -30,14 +32,15 @@ export class FinalBackendApi extends BackendGameApi {
   catch { this.archive.create(session_id, 'firebase-account'); }
   this.selectSession(session_id);
  }
- async voiceAvailable(id: string, signal: AbortSignal) {
-  const response = await this.voiceRequest(id, {signal});
-  return response.ok && (await response.json()).available === true;
+ async voiceAvailable(id: string | null, signal: AbortSignal) {
+  return (await this.voiceStatus(id, signal)).available;
  }
 
- async heroineVoiceAvailable(id: string, signal: AbortSignal) {
-  const response = await this.voiceRequest(id, {signal});
-  return response.ok && (await response.json()).heroine_available === true;
+ async voiceStatus(id: string | null, signal: AbortSignal): Promise<FinalVoiceStatus> {
+  const response = id ? await this.voiceRequest(id, {signal}) : await this.fetcher.call(globalThis, '/api/account/game/voice', {
+   signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), redirect: 'error', credentials: 'omit', cache: 'no-store',
+  });
+  return response.ok ? this.parse(voiceStatusSchema, await response.json()) : { available: false };
  }
 
  async heroineVoice(context: SpeechContext, signal: AbortSignal) {
@@ -45,7 +48,15 @@ export class FinalBackendApi extends BackendGameApi {
    method: 'POST', signal, headers: {'Content-Type': 'application/json'},
    body: JSON.stringify({speaker: 'CHARACTER', context_id: context.contextId, message_id: context.messageId}),
   });
-  return this.voiceWav(response);
+  return this.voiceWav(response, true);
+ }
+
+ async heroineVoicePreview(signal: AbortSignal) {
+  const response = await this.fetcher.call(globalThis, '/api/account/game/voice/npc-preview', {
+   method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}',
+   redirect: 'error', credentials: 'omit', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(68_000)]),
+  });
+  return this.voiceWav(response, true);
  }
 
  async cloneVoice(sample: FinalVoiceSample, target: {preview: string} | SpeechContext, signal: AbortSignal) {
@@ -60,16 +71,32 @@ export class FinalBackendApi extends BackendGameApi {
    chunks.push(String.fromCharCode(...pcm.subarray(offset, offset + 8192)));
   }
   const speech = 'preview' in target ? target : {context_id: target.contextId, message_id: target.messageId};
-  const response = await this.voiceRequest(sample.sessionId, {
+  const init = {
    method: 'POST', signal, headers: {'Content-Type': 'application/json'},
    body: JSON.stringify({reference: btoa(chunks.join('')), transcript: sample.transcript, ...speech}),
-  });
+  };
+  const response = sample.sessionId ? await this.voiceRequest(sample.sessionId, init)
+   : await this.fetcher.call(globalThis, '/api/account/game/voice/preview', {
+    ...init, redirect: 'error', credentials: 'omit', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(68_000)]),
+   });
   return this.voiceWav(response);
  }
 
- private async voiceWav(response: Response) {
+ private async voiceWav(response: Response, heroine = false) {
   if (!response.ok || response.headers.get('Content-Type') !== 'audio/wav') {
    const detail = await response.json().catch(() => null);
+   if (heroine) {
+    if (response.status === 404 && detail?.detail?.code === 'FINAL_VOICE_CLIP_MISSING') {
+     throw Object.assign(new Error('No shared clip for this dialogue'), {name: 'HeroineVoiceClipMissing'});
+    }
+    const message = detail?.detail?.code === 'FINAL_VOICE' && typeof detail.detail.message === 'string' ? detail.detail.message
+     : response.status === 401 ? '로그인 상태를 확인한 뒤 한서윤 V2 음성을 다시 재생해 주세요.'
+     : response.status === 404 ? '현재 서버에서 한서윤 V2 음성 API를 찾지 못했어요.'
+     : '한서윤 V2 음성을 서버에서 받지 못했어요. 로컬 음성 서버를 확인해 주세요.';
+    const error = new Error(message);
+    error.name = 'HeroineVoiceError';
+    throw error;
+   }
    throw new Error(typeof detail?.detail?.message === 'string' ? detail.detail.message : '복제 음성을 만들지 못했어요. 다시 시도해 주세요.');
   }
   return response.blob();

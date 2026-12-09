@@ -99,18 +99,18 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
                 application.state.firebase_gateway = firebase
                 if settings.firebase_signup_policy == POLICY_VERSION:
                     application.state.signup_gateway = firebase
+            application.state.generation_queue = GenerationQueue(application.state.repository)
+            application.state.reviews = ReviewService(application.state.repository, application.state.assets, application.state.generation_queue)
+            application.state.admin_queries = AdminQueries(application.state.repository)
+            recovery = None
             if settings.generation_enabled:
-                application.state.generation_queue=GenerationQueue(application.state.repository)
-                application.state.composer=SceneComposer(application.state.repository,WorkflowRegistry(),application.state.assets)
-                application.state.reviews=ReviewService(application.state.repository,application.state.assets,application.state.generation_queue)
-                application.state.asset_queries=AssetQueries(application.state.repository,application.state.assets)
-                application.state.admin_queries=AdminQueries(application.state.repository)
-                if settings.storage_config:
-                    storage=S3Storage(settings.storage_config)
-                    cleanup.callback(storage.close)
-                    application.state.uploads=UploadStore(application.state.repository,application.state.assets,prefix=settings.storage_config.prefix)
-                    recovery=RecoveryService(application.state.uploads,storage)
-                    application.state.asset_queries=AssetQueries(application.state.repository,application.state.assets,recovery)
+                application.state.composer = SceneComposer(application.state.repository, WorkflowRegistry(), application.state.assets)
+            if settings.storage_config:
+                storage = S3Storage(settings.storage_config)
+                cleanup.callback(storage.close)
+                application.state.uploads = UploadStore(application.state.repository, application.state.assets, prefix=settings.storage_config.prefix)
+                recovery = RecoveryService(application.state.uploads, storage)
+            application.state.asset_queries = AssetQueries(application.state.repository, application.state.assets, recovery)
             yield
 
     app = FastAPI(title="DUOLINK A media foundation", version="0.1.0", lifespan=lifespan)
@@ -197,6 +197,9 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
     def head(context_id: str, store: MediaRepository = Depends(repository)):
         return store.get_head(context_id)
 
+    def asset_services(request: Request):
+        return request.app.state
+
     def generation_services(request: Request):
         if not settings.generation_enabled: raise RepositoryError('GENERATION_NOT_ENABLED',503)
         return request.app.state
@@ -220,15 +223,15 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
         return {'job_id':job_id,'status':row['status'],'cancel_version':row['cancel_version']}
 
     @router.get('/assets')
-    def asset_list(owner_scope:str,owner_epoch:int,after:str|None=None,services=Depends(generation_services)):
+    def asset_list(owner_scope:str,owner_epoch:int,after:str|None=None,services=Depends(asset_services)):
         return services.asset_queries.list(owner_scope,owner_epoch,after=after)
 
     @router.get('/assets/{asset_id}')
-    def asset_info(asset_id:str,owner_scope:str,owner_epoch:int,services=Depends(generation_services)):
+    def asset_info(asset_id:str,owner_scope:str,owner_epoch:int,services=Depends(asset_services)):
         return services.asset_queries.info(asset_id,owner_scope,owner_epoch)
 
     @router.get('/assets/{asset_id}/content')
-    def asset_content(asset_id:str,owner_scope:str,owner_epoch:int,services=Depends(generation_services)):
+    def asset_content(asset_id:str,owner_scope:str,owner_epoch:int,services=Depends(asset_services)):
         return FileResponse(services.asset_queries.content(asset_id,owner_scope,owner_epoch),media_type='image/png',filename=asset_id+'.png',headers={'Cache-Control':'no-store'})
 
     app.include_router(router)
@@ -276,10 +279,10 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
         return actor
 
     @app.get('/api/media-review/pending')
-    def verified_pending(actor=Depends(browser_reviewer),services=Depends(generation_services)):return services.reviews.pending()
+    def verified_pending(actor=Depends(browser_reviewer),services=Depends(asset_services)):return services.reviews.pending()
 
     @app.get('/api/media-review/assets/{asset_id}/content')
-    def verified_review_image(asset_id:str,actor=Depends(browser_reviewer),services=Depends(generation_services)):
+    def verified_review_image(asset_id:str,actor=Depends(browser_reviewer),services=Depends(asset_services)):
         return FileResponse(services.reviews.original(asset_id,actor.principal_id),media_type='image/png',headers={'Cache-Control':'no-store'})
 
     @app.post('/api/media-review/decisions')
@@ -292,33 +295,33 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
         return services.reviews.request_regeneration(body,actor.principal_id)
 
     @app.get('/api/assets')
-    def browser_assets(after:str|None=None,limit:int=30,actor=Depends(browser_actor),services=Depends(generation_services)):
+    def browser_assets(after:str|None=None,limit:int=30,actor=Depends(browser_actor),services=Depends(asset_services)):
         return services.asset_queries.list(actor.owner_scope,actor.owner_epoch,after=after,limit=limit)
 
     @app.get('/api/assets/scene-catalog')
-    def browser_scene_catalog(style_id:str,after:str|None=None,limit:int=100,actor=Depends(browser_actor),services=Depends(generation_services)):
+    def browser_scene_catalog(style_id:str,after:str|None=None,limit:int=100,actor=Depends(browser_actor),services=Depends(asset_services)):
         page=services.asset_queries.list(actor.owner_scope,actor.owner_epoch,after=after,limit=limit,style_id=style_id,scene_projection=True)
         return {**page,'principal_id':actor.principal_id,'auth_epoch':actor.auth_epoch,'style_id':style_id}
 
     @app.get('/api/assets/{asset_id}')
-    def browser_asset(asset_id:str,actor=Depends(browser_actor),services=Depends(generation_services)):
+    def browser_asset(asset_id:str,actor=Depends(browser_actor),services=Depends(asset_services)):
         return services.asset_queries.info(asset_id,actor.owner_scope,actor.owner_epoch)
 
     @app.get('/api/assets/{asset_id}/content')
-    def browser_content(asset_id:str,expected_version:int|None=None,actor=Depends(browser_actor),services=Depends(generation_services)):
+    def browser_content(asset_id:str,expected_version:int|None=None,actor=Depends(browser_actor),services=Depends(asset_services)):
         return FileResponse(services.asset_queries.content(asset_id,actor.owner_scope,actor.owner_epoch,expected_version=expected_version),media_type='image/png',headers={'Cache-Control':'no-store'})
 
     @app.get('/api/admin/media/assets')
     def admin_assets(purpose:str|None=None,quality:str|None=None,lifecycle:str|None=None,query:str='',after:str='',limit:int=30,
-        actor=Depends(admin_actor),services=Depends(generation_services)):
+        actor=Depends(admin_actor),services=Depends(asset_services)):
         return services.admin_queries.list(purpose=purpose,quality=quality,lifecycle=lifecycle,query=query,after=after,limit=limit)
 
     @app.get('/api/admin/media/audit')
-    def admin_audit(after:int=0,limit:int=30,actor=Depends(admin_actor),services=Depends(generation_services)):
+    def admin_audit(after:int=0,limit:int=30,actor=Depends(admin_actor),services=Depends(asset_services)):
         return services.admin_queries.audit(after=after,limit=limit)
 
     @app.get('/api/admin/media/assets/{asset_id}/content')
-    def admin_original(asset_id:str,actor=Depends(admin_actor),services=Depends(generation_services)):
+    def admin_original(asset_id:str,actor=Depends(admin_actor),services=Depends(asset_services)):
         return FileResponse(services.reviews.original(asset_id,actor.principal_id),media_type='image/png',headers={'Cache-Control':'no-store'})
 
     def reviewer_access(request: Request):

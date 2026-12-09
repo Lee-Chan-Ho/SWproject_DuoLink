@@ -108,6 +108,12 @@ npm run dev -- --port 5186 --strictPort
 
 [시연 로그인](http://127.0.0.1:5186/login) 또는 [회원가입](http://127.0.0.1:5186/signup)을 엽니다. 기존 시연 저장을 재사용하려면 같은 runtime을 사용합니다.
 
+### 외부 서비스 웹 빌드
+
+`frontend/`에서 `npm run build:service`로 Firebase 최종 게임의 웹 배포본을 `dist/`에 생성합니다. `media/backgrounds/first-meeting-classroom-v2.webp`와 `media/story-scenes/`의 통합 장면 9장이 웹 빌드에 포함됩니다. 배포할 때 `dist/` 전체를 같은 버전으로 반영합니다.
+
+외부 서비스에서는 `/login`, `/signup`, `/game` 등의 웹 경로를 `index.html`로 연결하고, 같은 공개 주소의 `/api`는 Firebase 게임 계정과 스토리 자산을 설정한 FastAPI 서버로 전달합니다. 통합 장면은 웹에서 직접 내려받고 사건·엔딩 CG는 게임 API가 승인된 Firestore 자산을 조회해 반환합니다. Firebase 서비스 계정과 OpenAI 키는 서버 환경에서 사용합니다.
+
 ### 준비
 
 검증에 사용한 환경은 Windows PowerShell, Python **3.13.2**, Node.js **24.15.0**입니다. 프런트엔드의 Node 지원 범위는 `>=24.15.0 <25`입니다. 아래 Ollama 실행 예시에는 별도로 실행 중인 Ollama와 이미 설치된 `qwen3.5:9b` 모델이 필요합니다. `ollama list`로 설치된 모델을 확인할 수 있습니다. RTX 3060 12GB에서 검증했으며 최소 요구 사양은 별도로 확인되지 않았습니다.

@@ -7,7 +7,10 @@ import './assets.css';
 const qualityLabels: Record<string, string> = { ACCEPTED: '품질 승인', REVIEW_PENDING: '검토 대기', REJECTED: '거절' };
 const purposes: Record<string, string> = { BACKGROUND: '배경', CHARACTER: '캐릭터', CHARACTER_VARIANT: '캐릭터 변형', EVENT: '이벤트 CG', POSTPROCESS: '후처리' };
 const states: Record<string, string> = { ACTIVE: '사용 가능', BLOCKED: '사용 차단', DELETED: '삭제됨', DELETE_PENDING: '삭제 대기' };
-function message(error: unknown) { return firebaseMessage((error as { code?: string })?.code ?? 'CONNECTION_UNKNOWN'); }
+function message(error: unknown) {
+  return firebaseMessage((error as { code?: string })?.code ?? 'CONNECTION_UNKNOWN',
+    '자산을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+}
 
 export function FirebaseAssetsPage({ administrator = false }: { administrator?: boolean }) {
   const [approval, setApproval] = useState<ApprovalGroup>('UNAPPROVED');

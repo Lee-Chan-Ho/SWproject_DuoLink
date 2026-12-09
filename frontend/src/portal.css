@@ -41,6 +41,9 @@
 .portal-denied { max-width: 700px; margin: 12vh auto; padding: 30px; }.portal-denied p { line-height: 1.7; }
 .workspace-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 16px 4.5%; background: #1c1921; border-bottom: 1px solid #3b303e; color: #d9d1dc; }
 .account-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; max-width: 100%; gap: 12px; margin-left: auto; }
+.account-menu-panel { z-index: 30; }
+.account-nav .account-menu-panel button { border: 0; border-radius: 5px; }
+.account-voice-toggles .voice-switches { margin: 0 10px 6px; gap: 0; }
 .account-nav .account-avatar { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; flex-shrink: 0; border-radius: 50%; }
 .account-nav .account-avatar:hover, .account-nav .account-avatar[aria-current=page] { background: #3d2c39; border-color: #bc8b9e; color: #f0c5d4; }
 .workspace-nav > span { margin-right: 16px; color: #ada5b1; font-size: 12px; }

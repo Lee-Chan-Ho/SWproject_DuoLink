@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { roleLabels, type MockAccount } from '../services/mockAuth';
+import { canVisit, roleLabels, type MockAccount } from '../services/mockAuth';
 import {requestUpdatesEmailVerification, updatesPreference} from '../services/firebaseAuth';
 import './assets.css';
 
@@ -29,7 +29,7 @@ export function FirebaseAccountPage({ account, accountSave = false }: { account:
     </dl></section>
     <section aria-label="콘텐츠 보관 안내"><h2>내 콘텐츠</h2>
       <p>{accountSave ? '같은 계정으로 로그인하면 최근에 저장한 이야기를 이어갈 수 있습니다.' : '이 화면에서 플레이한 이야기는 현재 브라우저에 저장됩니다.'}</p>
-      <p>등록된 이미지는 내 자산에서 확인할 수 있습니다.</p>
+      {canVisit(account, '/assets') && <p>등록된 이미지는 내 자산에서 확인할 수 있습니다.</p>}
       <p>계정 간 콘텐츠 이전과 계정·콘텐츠 삭제 기능은 아직 제공하지 않습니다.</p>
     </section>
     <section aria-label="업데이트 이메일 설정"><h2>업데이트 이메일</h2>

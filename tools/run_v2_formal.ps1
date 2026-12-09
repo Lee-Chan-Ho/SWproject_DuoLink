@@ -71,19 +71,31 @@ if ($Stage -eq 'Test') {
     $adapter = $selection.selected.adapter
     if ((Get-FileHash -LiteralPath $adapter).Hash -ne $selection.selected.sha256) { throw 'V2 adapter digest has changed.' }
     $speakerPairs = Join-Path $inputs "$Speaker-test.json"
-    if ((Get-FileHash -LiteralPath $speakerPairs).Hash -ne $fixed.speakers.$Speaker.test.sha256) {
-        throw 'Specialized test digest has changed.'
-    }
+    $speakerManifest = Join-Path $data 'test.jsonl'
+    $referenceManifest = Join-Path $data 'train.jsonl'
     $v1Root = Split-Path -Parent $formalV1
     $generalPairs = Join-Path $v1Root 'evaluation-inputs/test-pairs.json'
     $generalManifest = Join-Path $lab 'aihub542-v1-splits/test.jsonl'
+    $frozenV1 = Get-Content -LiteralPath (Join-Path $v1Root 'evaluation-inputs/frozen.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $v1Test = Get-Content -LiteralPath (Join-Path $v1Root 'independent-test/comparison.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $preserved = Join-Path $root 'preserved-evaluation'
+    if ($Speaker -eq 'aihub542_0841' -and (Test-Path -LiteralPath (Join-Path $preserved 'inventory.json') -PathType Leaf)) {
+        $pool = Join-Path $preserved 'pool'
+        $speakerPairs = Join-Path $preserved 'heroine-test-pairs.json'
+        $speakerManifest = Join-Path $preserved 'heroine-test-manifest.jsonl'
+        $referenceManifest = Join-Path $preserved 'heroine-train-reference-manifest.jsonl'
+        $generalPairs = Join-Path $preserved 'general-test-pairs.json'
+        $generalManifest = Join-Path $preserved 'general-test-manifest.jsonl'
+    }
+    if ((Get-FileHash -LiteralPath $speakerPairs).Hash -ne $fixed.speakers.$Speaker.test.sha256) {
+        throw 'Specialized test digest has changed.'
+    }
     if ((Get-FileHash -LiteralPath $generalPairs).Hash -ne $v1Test.frozen_pairs_sha256 -or
-        (Get-FileHash -LiteralPath $generalManifest).Hash -ne $v1Test.manifests.$generalManifest) {
+        (Get-FileHash -LiteralPath $generalManifest).Hash -ne $frozenV1.splits.test.manifest_sha256) {
         throw 'General test inputs differ from the V1 benchmark.'
     }
-    Invoke-Comparison 'speaker-test' 'speaker-test' @('--manifest',(Join-Path $data 'test.jsonl'),
-        '--train-reference',(Join-Path $data 'train.jsonl'),'--split','test','--frozen-pairs',$speakerPairs,
+    Invoke-Comparison 'speaker-test' 'speaker-test' @('--manifest',$speakerManifest,
+        '--train-reference',$referenceManifest,'--split','test','--frozen-pairs',$speakerPairs,
         '--loss-on-frozen-pairs','--max-new-tokens',[string]$fixed.max_new_tokens,'--adapter','V1',$v1,'--adapter','V2',$adapter)
     Invoke-Comparison 'general-test' 'general-test' @('--manifest',$generalManifest,'--split','test',
         '--frozen-pairs',$generalPairs,'--loss-on-frozen-pairs','--seed',[string]$v1Test.seed,

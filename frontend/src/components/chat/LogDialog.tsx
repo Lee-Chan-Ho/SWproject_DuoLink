@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GameStore, mergeMessages } from '../../state/gameStore';
 import { messagePageSchema } from '../../types/game';
 import type { GameMessage } from '../../types/game';
@@ -8,7 +8,7 @@ export function LogDialog({ store, sessionId, onClose, characterName = '캐릭�
   sessionId: string;
   onClose: () => void;
   characterName?: string;
-  opening?: { content: string; action: ReactNode };
+  opening?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
@@ -82,7 +82,7 @@ export function LogDialog({ store, sessionId, onClose, characterName = '캐릭�
         {!loading && !error && messages.length === 0 && <p className="log-boundary">아직 저장된 대화 기록이 없어요.</p>}
         <ol className="log-messages">
           {opening && <li className="log-message log-character">
-            <span className="speaker">{characterName}</span><div><p>{opening.content}</p>{opening.action}</div>
+            <span className="speaker">{characterName}</span><p>{opening}</p>
           </li>}
           {messages.map(message => <li key={message.message_id} className={'log-message log-' + message.speaker.toLowerCase()}>
             <span className="speaker">{message.speaker === 'PLAYER' ? '나' : characterName}</span><p>{message.content}</p>

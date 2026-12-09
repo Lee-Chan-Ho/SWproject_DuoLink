@@ -4,6 +4,9 @@ import argparse,os,sys
 p=argparse.ArgumentParser();p.add_argument('--runtime',type=Path,required=True);p.add_argument('--port',type=int,default=8000)
 p.add_argument('--story-artwork',action='store_true',help='Enable shared Firestore artwork with explicit server environment')
 p.add_argument('--local-voice',action='store_true',help='Enable the isolated local Qwen voice engine')
+p.add_argument('--voice-pack',type=Path,help='Read a locally approved authored voice pack')
+p.add_argument('--shared-story-voice',action='store_true',help='Read the published Firestore voice catalog')
+p.add_argument('--remote-npc-voice',action='store_true',help='Permit authenticated remote requests for confirmed NPC lines')
 p.add_argument('--mock-story',action='store_true',help='Run a local UI preview without Ollama inference')
 p.add_argument('--ollama-model',default='qwen3.5:9b',help='Use an existing local model')
 p.add_argument('--openai-key-file',type=Path,help='Use OpenAI for story replies, with credentials read from a private file')
@@ -13,6 +16,8 @@ p.add_argument('--signup-policy', choices=('signup-ko-v2',), help='Enable Fireba
 a=p.parse_args()
 if a.signup_policy and not a.firebase_game:
     p.error('--signup-policy requires --firebase-game')
+if a.remote_npc_voice and not (a.firebase_game and a.local_voice):
+    p.error('--remote-npc-voice requires --firebase-game and --local-voice')
 root=a.runtime.expanduser().resolve();source=Path(__file__).resolve().parents[1]
 local_demo = source / '.local' / 'firebase-final-demo'
 if root != local_demo and (root == source or source.is_relative_to(root) or root.is_relative_to(source)):
@@ -44,8 +49,24 @@ if a.story_artwork:
     if not all(os.getenv(name) for name in names):
         p.error('Set both DUOLINK_STORY_ARTWORK_KEY and DUOLINK_STORY_ARTWORK_PROJECT')
     settings.update({name:os.environ[name] for name in names})
+if a.voice_pack:
+    pack=a.voice_pack.expanduser().resolve()
+    if not (pack/'approved_voice.json').is_file():
+        p.error('--voice-pack requires an approved_voice.json manifest')
+    settings['DUOLINK_STORY_VOICE_PACK']=str(pack)
+elif a.local_voice:
+    approved_pack=root/'voice'/'approved-heroine'
+    if (approved_pack/'approved_voice.json').is_file():
+        settings['DUOLINK_STORY_VOICE_PACK']=str(approved_pack)
+if a.shared_story_voice:
+    if not a.firebase_game:
+        p.error('--shared-story-voice requires --firebase-game')
+    settings['DUOLINK_SHARED_STORY_VOICE']='1'
+if a.remote_npc_voice:
+    settings['DUOLINK_REMOTE_NPC_VOICE']='1'
 if a.local_voice:
     lab=source/'.local'/'voice-lab'
+    settings['DUOLINK_FIRST_GREETING_CAPTURE']=str(root/'voice'/'first-greeting-captures')
     voice={
         'DUOLINK_FINAL_VOICE_PYTHON': Path('C:/AI/Qwen3-TTS/.venv/Scripts/python.exe'),
         'DUOLINK_FINAL_VOICE_MODEL': Path('C:/AI/Qwen3-TTS/models/Qwen3-TTS-12Hz-0.6B-Base'),

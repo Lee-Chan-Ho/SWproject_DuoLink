@@ -15,8 +15,12 @@ from validation_support import settings,verifier
 def factory(directory,provider,enabled=True):return create_app(directory/'game.sqlite3',story_mode='director',provider=provider,media_settings=replace(settings(directory),generation_enabled=False),session_verifier=verifier(),enable_final_api=enabled)
 def operations(app):return {(m.upper(),p) for p,v in app.openapi()['paths'].items() for m in v if m in {'get','post','put','delete','patch','head','options'}}
 
-def test_default39_preserved_and_final_operations_are_opt_in(tmp_path):
- base=factory(tmp_path/'b',PlannedProvider(),False);extra=factory(tmp_path/'e',PlannedProvider());assert len(operations(base))==39 and operations(base)<operations(extra)
+def test_default_operations_preserved_and_final_operations_are_opt_in(tmp_path):
+ base=factory(tmp_path/'b',PlannedProvider(),False);extra=factory(tmp_path/'e',PlannedProvider())
+ account_settings={('GET','/api/auth/signup/policy'),('POST','/api/auth/signup'),
+                   ('GET','/api/auth/updates'),('DELETE','/api/auth/updates')}
+ assert account_settings<=operations(base)
+ assert len(operations(base)-account_settings)==39 and operations(base)<operations(extra)
  assert operations(extra)-operations(base)=={
   ('GET','/api/sessions/{session_id}/final'),('POST','/api/sessions/{session_id}/profile'),
   ('GET','/api/sessions/{session_id}/final/artwork/{context_id}'),

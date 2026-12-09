@@ -3,7 +3,7 @@ import { TtsController } from '../src/services/voice/TtsController';
 import type { SpeechDriver, VoiceOption } from '../src/services/voice/browserSpeech';
 import type { GameMessage } from '../src/types/game';
 import type { VoicePreferences } from '../src/state/voicePreferences';
-const all: VoicePreferences = { master_enabled: true, player_enabled: true, npc_enabled: true };
+const all: VoicePreferences = { master_volume: 100, player_enabled: true, player_volume: 100, npc_enabled: true, npc_volume: 100 };
 const messages: GameMessage[] = [
   { message_id: 'p1', sequence: 1, speaker: 'PLAYER', content: '플레이어 대사' },
   { message_id: 'n1', sequence: 2, speaker: 'CHARACTER', character_id: 'main', content: 'NPC 대사' },
@@ -32,9 +32,16 @@ describe('required independent voice controls', () => {
     const { controller, driver } = setup(); controller.preview(); controller.preview();
     expect(driver.calls).toHaveLength(1); expect(controller.getSnapshot().queued).toBe(0); controller.stop();
   });
+  it('mutes only the speaker whose volume is zero', () => {
+    const { controller, driver } = setup();
+    controller.updateSettings({ ...all, player_volume: 0 });
+    controller.consume('session|context', messages);
+    expect(driver.calls.map(call => call.text)).toEqual(['NPC 대사']);
+    controller.stop();
+  });
   for (const master of [false,true]) for (const player of [false,true]) for (const npc of [false,true]) {
     it(`honors master=${master}, player=${player}, npc=${npc}`, () => {
-      const { controller, driver } = setup(); controller.updateSettings({ master_enabled: master, player_enabled: player, npc_enabled: npc });
+      const { controller, driver } = setup(); controller.updateSettings({ master_volume: master ? 100 : 0, player_enabled: player, player_volume: 100, npc_enabled: npc, npc_volume: 100 });
       controller.consume('session|context', messages);
       // Complete the app queue one utterance at a time; browser has only one active item.
       for (let index = 0; index < driver.calls.length; index++) driver.calls[index].callbacks.end();
@@ -62,7 +69,7 @@ describe('required independent voice controls', () => {
   it('stop/master OFF discard current and queued speech, preserve dedupe, and never replay when enabled again', () => {
     const { controller, driver } = setup(); controller.consume('s|c', messages); controller.stop();
     controller.consume('s|c', messages); expect(driver.calls).toHaveLength(1);
-    controller.updateSettings({ ...all, master_enabled: false });
+    controller.updateSettings({ ...all, master_volume: 0 });
     const fresh = { ...messages[0], message_id: 'p2' }; controller.consume('s|c', [fresh]);
     controller.updateSettings(all); controller.consume('s|c', [fresh]); expect(driver.calls).toHaveLength(1);
     controller.consume('s|c', [{ ...fresh, message_id: 'p3' }]); expect(driver.calls).toHaveLength(2); controller.stop();

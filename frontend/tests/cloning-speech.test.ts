@@ -10,6 +10,7 @@ const messages: GameMessage[] = [{ message_id: 'player', speaker: 'PLAYER', cont
 class Browser implements SpeechDriver {
   supported = true; calls: { text: string; callbacks: SpeechCallbacks }[] = [];
   cancel = vi.fn(); voices = () => [{ id: 'ko', name: '한국어', lang: 'ko-KR', local: true }];
+  setVolume = vi.fn();
   onVoicesChanged = () => () => {};
   speak(text: string, _voice: VoiceOption, callbacks: SpeechCallbacks) { this.calls.push({ text, callbacks }); callbacks.start(); }
 }
@@ -18,12 +19,13 @@ function setup() {
   const promise = new Promise<Blob>((yes, no) => { resolve = yes; reject = no; });
   const synthesize = vi.fn((_profile, _text, _context, _signal) => promise);
   const synthesizeHeroine = vi.fn(async () => new Blob(['RIFF']));
-  const client = { synthesize, synthesizeHeroine } as unknown as VoiceClient, browser = new Browser();
-  const audio = { src: '', onplaying: null, onended: null, onerror: null, play: vi.fn(async () => {}), pause: vi.fn(), load: vi.fn(), removeAttribute: vi.fn() };
+  const synthesizeHeroinePreview = vi.fn(async () => new Blob(['RIFF']));
+  const client = { synthesize, synthesizeHeroine, synthesizeHeroinePreview } as unknown as VoiceClient, browser = new Browser();
+  const audio = { src: '', volume: 1, onplaying: null, onended: null, onerror: null, play: vi.fn(async () => {}), pause: vi.fn(), load: vi.fn(), removeAttribute: vi.fn() };
   const driver = new CloningSpeechDriver(browser, client, () => audio as unknown as HTMLAudioElement);
   driver.configure(profile, true);
-  const controller = new TtsController(driver); controller.updateSettings({ master_enabled: true, player_enabled: true, npc_enabled: true });
-  return { controller, driver, browser, synthesize, synthesizeHeroine, audio, resolve, reject };
+  const controller = new TtsController(driver); controller.updateSettings({ master_volume: 100, player_enabled: true, player_volume: 100, npc_enabled: true, npc_volume: 100 });
+  return { controller, driver, browser, synthesize, synthesizeHeroine, synthesizeHeroinePreview, audio, resolve, reject };
 }
 const flush = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
 function fire(audio: ReturnType<typeof setup>['audio'], key: 'onplaying' | 'onended' | 'onerror') { (audio[key] as (() => void) | null)?.(); }
@@ -31,15 +33,82 @@ beforeEach(() => { vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:privat
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe('cloning in the existing single TTS queue', () => {
+  it('previews the player clone before a game and uses the browser fallback when unselected', async () => {
+    const run = setup();
+    run.controller.previewPlayer();
+    expect(run.synthesize).toHaveBeenCalledWith(profile, expect.stringContaining('이 목소리로'),
+      {messageId:'player-preview',sessionId:'',contextId:'',speaker:'PLAYER'}, expect.any(AbortSignal));
+    expect(run.synthesizeHeroinePreview).not.toHaveBeenCalled();
+    run.resolve(new Blob(['RIFF']));
+    await flush();
+    expect(run.audio.play).toHaveBeenCalledOnce();
+    fire(run.audio,'onended');
+    run.driver.configure(null, false);
+    run.controller.previewPlayer();
+    expect(run.browser.calls[0].text).toContain('이 목소리로');
+    run.controller.stop();
+  });
+  it('previews the selected NPC voice without a game session and falls back when V2 is off', async () => {
+    const run = setup(); run.driver.configure(profile, true, true);
+    run.controller.previewNpc();
+    await flush();
+    expect(run.synthesizeHeroinePreview).toHaveBeenCalledWith({ messageId:'npc-preview', sessionId:'', contextId:'', speaker:'CHARACTER' }, expect.any(AbortSignal));
+    expect(run.synthesizeHeroine).not.toHaveBeenCalled();
+    expect(run.audio.play).toHaveBeenCalledOnce();
+    fire(run.audio,'onended');
+    run.driver.configure(profile, true, false);
+    run.controller.previewNpc();
+    expect(run.synthesizeHeroinePreview).toHaveBeenCalledOnce();
+    expect(run.browser.calls[0].text).toContain('한서윤이에요');
+    run.controller.stop();
+  });
+  it('reports a V2 synthesis failure without playing the browser voice', async () => {
+    const run = setup(); run.driver.configure(profile, true, true);
+    const failure = Object.assign(new Error('한서윤 음성을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.'), {name:'HeroineVoiceError'});
+    run.synthesizeHeroinePreview.mockRejectedValueOnce(failure);
+    run.synthesizeHeroine.mockRejectedValueOnce(failure);
+    run.controller.previewNpc(); await flush();
+    expect(run.controller.getSnapshot().notice).toBe(failure.message);
+    run.controller.replay('session|context', {...messages[1], message_id:'final_opening'}); await flush();
+    expect(run.synthesizeHeroine).toHaveBeenCalledOnce();
+    expect(run.controller.getSnapshot().notice).toBe(failure.message);
+    expect(run.browser.calls).toHaveLength(0);
+    expect(run.audio.play).not.toHaveBeenCalled();
+  });
+  it('starts the same NPC preview immediately on the next click after autoplay is blocked', async () => {
+    const run = setup(); run.driver.configure(profile, true, true);
+    run.audio.play.mockRejectedValueOnce(new DOMException('Autoplay blocked', 'NotAllowedError'));
+    run.controller.previewNpc(); await flush();
+    expect(run.controller.getSnapshot().notice).toContain('재생을 차단');
+    run.controller.previewNpc();
+    expect(run.audio.play).toHaveBeenCalledTimes(2);
+    expect(run.synthesizeHeroinePreview).toHaveBeenCalledOnce();
+    run.controller.stop();
+  });
+  it('keeps the browser voice available for a line that has no shared recording on a remote server', async () => {
+    const run = setup(); run.driver.configure(profile, true, true);
+    run.synthesizeHeroine.mockRejectedValueOnce(Object.assign(new Error('No clip'), {name:'HeroineVoiceClipMissing'}));
+    run.controller.consume('session|context', [messages[1]]);
+    await flush();
+    expect(run.browser.calls.map(call => call.text)).toEqual(['NPC 대사']);
+    run.controller.stop();
+  });
   it('routes heroine audio after player synthesis through the single queue', async () => {
     const run = setup(); run.driver.configure(profile, true, true);
+    run.controller.updateSettings({ master_volume: 50, player_enabled: true, player_volume: 80, npc_enabled: true, npc_volume: 60 });
     run.controller.consume('session|context', messages);
+    expect(run.browser.setVolume).toHaveBeenLastCalledWith(0.4);
     expect(run.synthesize).toHaveBeenCalledOnce();
     expect(run.synthesizeHeroine).not.toHaveBeenCalled();
     run.resolve(new Blob(['RIFF'])); await flush();
-    fire(run.audio, 'onplaying'); fire(run.audio, 'onended'); await flush();
+    expect(run.audio.volume).toBe(0.4);
+    fire(run.audio, 'onplaying');
+    run.controller.updateSettings({ master_volume: 50, player_enabled: true, player_volume: 70, npc_enabled: true, npc_volume: 60 });
+    expect(run.audio.volume).toBe(0.35);
+    fire(run.audio, 'onended'); await flush();
     expect(run.synthesizeHeroine).toHaveBeenCalledWith({ messageId: 'npc', sessionId: 'session', contextId: 'context', speaker: 'CHARACTER' }, expect.any(AbortSignal));
     expect(run.audio.play).toHaveBeenCalledTimes(2);
+    expect(run.audio.volume).toBe(0.3);
     expect(run.browser.calls).toHaveLength(0); run.controller.stop();
   });
   it('waits for PLAYER cloned audio before NPC browser speech, then deduplicates the same messages', async () => {
@@ -64,7 +133,7 @@ describe('cloning in the existing single TTS queue', () => {
   });
   for (const master of [false, true]) for (const player of [false, true]) for (const npc of [false, true]) {
     it(`honors all required switches master=${master} player=${player} npc=${npc}`, async () => {
-      const run = setup(); run.controller.updateSettings({ master_enabled: master, player_enabled: player, npc_enabled: npc });
+      const run = setup(); run.controller.updateSettings({ master_volume: master ? 100 : 0, player_enabled: player, player_volume: 100, npc_enabled: npc, npc_volume: 100 });
       run.controller.consume('session|context', messages);
       expect(run.synthesize).toHaveBeenCalledTimes(master && player ? 1 : 0);
       if (master && player) { run.resolve(new Blob(['RIFF'])); await flush(); fire(run.audio, 'onplaying'); fire(run.audio, 'onended'); }
@@ -76,8 +145,8 @@ describe('cloning in the existing single TTS queue', () => {
       const run = setup(); run.controller.consume('session|context', messages);
       const signal = run.synthesize.mock.calls[0][3] as AbortSignal;
       if (action === 'stop') run.controller.stop();
-      if (action === 'master_off') run.controller.updateSettings({ master_enabled: false, player_enabled: true, npc_enabled: true });
-      if (action === 'player_off') run.controller.updateSettings({ master_enabled: true, player_enabled: false, npc_enabled: true });
+      if (action === 'master_off') run.controller.updateSettings({ master_volume: 0, player_enabled: true, player_volume: 100, npc_enabled: true, npc_volume: 100 });
+      if (action === 'player_off') run.controller.updateSettings({ master_volume: 100, player_enabled: false, player_volume: 100, npc_enabled: true, npc_volume: 100 });
       if (action === 'context') run.controller.consume('session|next', []);
       if (action === 'suspend') run.controller.setSuspended(true);
       if (action === 'profile_delete') { run.driver.configure(null, false); run.controller.stopSpeaker('PLAYER'); }

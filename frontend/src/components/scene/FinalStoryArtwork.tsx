@@ -3,18 +3,28 @@ import type {ArtworkSlot, FinalBackendApi} from '../../services/game/finalBacken
 
 type Images = Partial<Record<ArtworkSlot, string>>;
 
-export function FinalStoryArtwork({api, session, context}: {
+export function FinalStoryArtwork({api, session, context, backgroundOnly = false, characterEntrance = false, openingStill = false, locationStill}: {
   api: FinalBackendApi;
   session: string;
   context: string;
+  backgroundOnly?: boolean;
+  characterEntrance?: boolean;
+  openingStill?: boolean;
+  locationStill?: string;
 }) {
   const [images, setImages] = useState<Images>({});
+  const [loadedCharacter, setLoadedCharacter] = useState<string>();
   const [epilogue, setEpilogue] = useState(false);
   const [failure, setFailure] = useState(false);
   const [pending, setPending] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [openingStillFailed, setOpeningStillFailed] = useState(false);
+  const [locationStillFailed, setLocationStillFailed] = useState(false);
+  const showOpeningStill = openingStill && !openingStillFailed;
+  const showLocationStill = Boolean(locationStill) && !locationStillFailed;
 
   useEffect(() => {
+    if (showOpeningStill) return;
     const controller = new AbortController();
     const visible: Partial<Record<ArtworkSlot, { id: string; url: string }>> = {};
     let timer: number | undefined;
@@ -23,12 +33,15 @@ export function FinalStoryArtwork({api, session, context}: {
       try {
         const { slots, pending: generating } = await api.artworkManifest(session, context, controller.signal);
         if (controller.signal.aborted) return;
-        const entries = Object.entries(slots) as [ArtworkSlot, string][];
+        // Keep approved event CGs and the current player's private artwork ahead of location fallbacks.
+        const selected: Partial<Record<ArtworkSlot, string>> = showLocationStill && !slots.cg
+          && !Object.values(slots).some(id => id.startsWith('local:')) ? {} : slots;
+        const entries = Object.entries(selected) as [ArtworkSlot, string][];
         const updated = await Promise.all(entries.filter(([slot, id]) => visible[slot]?.id !== id)
           .map(async ([slot, id]) => ({ slot, id, blob: await api.artworkImage(session, context, controller.signal, slot).catch(() => null) })));
         if (controller.signal.aborted) return;
         for (const slot of Object.keys(visible) as ArtworkSlot[]) {
-          if (slots[slot] !== undefined) continue;
+          if (selected[slot] !== undefined) continue;
           URL.revokeObjectURL(visible[slot]!.url);
           delete visible[slot];
         }
@@ -55,7 +68,7 @@ export function FinalStoryArtwork({api, session, context}: {
       window.clearTimeout(timer);
       for (const item of Object.values(visible)) URL.revokeObjectURL(item.url);
     };
-  }, [api, session, context, attempt]);
+  }, [api, session, context, attempt, showOpeningStill, showLocationStill]);
 
   function imageError(slot: ArtworkSlot) {
     setImages(current => ({...current, [slot]: undefined}));
@@ -69,6 +82,19 @@ export function FinalStoryArtwork({api, session, context}: {
       setImages({}); setFailure(false); setPending(false); setEpilogue(false); setAttempt(value => value + 1);
     }}>장면 다시 불러오기</button>
   </div>;
+  const generationNotice = pending && !failure && <p className="final-artwork-retry" role="status">장면 이미지를 만들고 있어요.</p>;
+
+  const narrationBackdrop = <img className="final-artwork-backdrop"
+    src="/media/backgrounds/school-courtyard-v1.png" alt=""/>;
+  if (backgroundOnly) return narrationBackdrop;
+
+  if (showOpeningStill) return <>
+    {characterEntrance && narrationBackdrop}
+    <img className="final-artwork-backdrop final-artwork-opening"
+      src={`${import.meta.env.BASE_URL}media/backgrounds/first-meeting-classroom-v2.webp`}
+      alt="강의실에서 먼저 인사를 건네는 한서윤" data-entrance={characterEntrance || undefined}
+      onError={() => setOpeningStillFailed(true)} />
+  </>;
 
   if (images.cg) {
     return <>
@@ -81,10 +107,19 @@ export function FinalStoryArtwork({api, session, context}: {
       {retry}
     </>;
   }
+  if (showLocationStill && !images.background && !images.character) return <>
+    <img className="final-artwork-backdrop final-artwork-opening" src={locationStill} alt=""
+      onError={() => setLocationStillFailed(true)} />
+    {generationNotice}
+  </>;
   return <>
-    {images.background && <img className="final-artwork-backdrop" src={images.background} alt="" onError={() => imageError('background')} />}
-    {images.character && <img className="final-artwork-character" src={images.character} alt="한서윤" onError={() => imageError('character')} />}
-    {pending && !failure && <p className="final-artwork-retry" role="status">장면 이미지를 만들고 있어요.</p>}
+    {characterEntrance && narrationBackdrop}
+    {images.background && <img className="final-artwork-backdrop" src={images.background} alt=""
+      data-entrance={characterEntrance || undefined} onError={() => imageError('background')} />}
+    {images.character && <img className="final-artwork-character" src={images.character} alt="한서윤"
+      data-entrance={characterEntrance ? (loadedCharacter === images.character ? 'reveal' : 'loading') : undefined}
+      onLoad={() => setLoadedCharacter(images.character)} onError={() => imageError('character')} />}
+    {generationNotice}
     {retry}
   </>;
 }

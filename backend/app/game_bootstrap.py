@@ -71,6 +71,8 @@ def create_app(database_path: str | Path | None = None, scenario_path: str | Pat
             raise ValueError('Firebase game accounts require the final story API')
         app.include_router(account_router, prefix='/api')
     if enable_final_api:
-        from app.api.final_sessions import router as final_router
+        from app.api.final_sessions import account_voice_router, router as final_router
         app.include_router(final_router,prefix='/api')
+        if firebase_game_accounts:
+            app.include_router(account_voice_router, prefix='/api')
     return app
