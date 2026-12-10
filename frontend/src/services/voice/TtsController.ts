@@ -3,25 +3,27 @@ import { defaultVoicePreferences, dialogueVolume, type VoicePreferences } from '
 import type { SpeechDriver, VoiceOption } from './browserSpeech';
 type Speaker = GameMessage['speaker'];
 type Item = { messageId: string; text: string; speaker: Speaker; context: string };
-export interface VoiceState { notice: string | null; voiceName: string | null; speaking: Speaker | null; playing: boolean; queued: number; preparingMessageId: string | null }
+export interface VoiceState { notice: string | null; voiceName: string | null; speaking: Speaker | null; playing: boolean; queued: number; preparingMessageId: string | null; playbackBlocked: boolean }
 export class TtsController {
   private settings: VoicePreferences = { ...defaultVoicePreferences };
   private context = '';
   private seen = new Set<string>();
   private queue: Item[] = [];
   private current: Item | null = null;
+  private blocked: Item | null = null;
   private playing = false;
   private suspended = false;
   private generation = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private listeners = new Set<() => void>();
-  private state: VoiceState = { notice: null, voiceName: null, speaking: null, playing: false, queued: 0, preparingMessageId: null };
+  private state: VoiceState = { notice: null, voiceName: null, speaking: null, playing: false, queued: 0, preparingMessageId: null, playbackBlocked: false };
   constructor(private readonly driver: SpeechDriver) { this.refreshVoices(); }
   getSnapshot = () => this.state;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   private publish(notice = this.state.notice) {
     this.state = { notice, voiceName: this.voice()?.name ?? null, speaking: this.current?.speaker ?? null,
-      playing: this.playing, queued: this.queue.length, preparingMessageId: this.playing ? null : this.current?.messageId ?? null };
+      playing: this.playing, queued: this.queue.length, preparingMessageId: this.playing ? null : this.current?.messageId ?? null,
+      playbackBlocked: this.blocked !== null };
     this.listeners.forEach(listener => listener());
   }
   private voice(): VoiceOption | undefined { return this.driver.voices().find(voice => /^ko(?:-|_|$)/i.test(voice.lang) && voice.local); }
@@ -38,6 +40,7 @@ export class TtsController {
     const speaker = this.current?.speaker;
     const previousVolume = speaker ? dialogueVolume(this.settings, speaker) : 0;
     this.settings = { ...settings }; this.queue = this.queue.filter(item => this.enabled(item.speaker));
+    if (this.blocked && !this.enabled(this.blocked.speaker)) this.blocked = null;
     if (speaker) {
       const volume = dialogueVolume(this.settings, speaker);
       if (!this.enabled(speaker)) this.cancelCurrent();
@@ -67,6 +70,12 @@ export class TtsController {
   preview = () => this.enqueuePreview('preview', '안녕하세요. 듀오링크 한국어 음성 확인입니다.');
   previewNpc = () => this.enqueuePreview('npc-preview', '안녕하세요. 한서윤이에요. 우리 이야기, 같이 시작해 볼까요?');
   previewPlayer = () => this.enqueuePreview('player-preview', '안녕하세요. 이 목소리로 듀오링크에서 이야기할게요.', 'PLAYER');
+  retryBlocked = () => {
+    const item = this.blocked;
+    if (!item || this.current || !this.enabled(item.speaker)) return;
+    this.queue.unshift(item);
+    this.pump();
+  };
   private enqueuePreview(messageId: string, text: string, speaker: Speaker = 'CHARACTER') {
     if (!this.enabled(speaker)) {
       const label = speaker === 'PLAYER' ? '플레이어' : 'NPC';
@@ -81,9 +90,10 @@ export class TtsController {
     this.generation++; clearTimeout(this.timer); this.current = null; this.playing = false;
     try { this.driver.cancel(); } catch { /* Text remains usable even when the browser voice engine fails. */ }
   }
-  stop = () => { this.queue = []; this.cancelCurrent(); this.publish(); };
+  stop = () => { this.queue = []; this.blocked = null; this.cancelCurrent(); this.publish(); };
   stopSpeaker = (speaker: Speaker) => {
     this.queue = this.queue.filter(item => item.speaker !== speaker);
+    if (this.blocked?.speaker === speaker) this.blocked = null;
     if (this.current?.speaker === speaker) this.cancelCurrent();
     this.publish(); this.pump();
   };
@@ -93,6 +103,7 @@ export class TtsController {
     if (!voice) { this.queue = []; this.refreshVoices(); return; }
     const item = this.queue.shift()!;
     if (item.context !== this.context || !this.enabled(item.speaker)) { this.pump(); return; }
+    this.blocked = null;
     const generation = this.generation; this.current = item; this.publish(null);
     const valid = () => this.generation === generation && this.current === item;
     const finish = (error?: string, notice?: string) => {
@@ -100,8 +111,9 @@ export class TtsController {
       clearTimeout(this.timer); this.current = null; this.playing = false;
       if (error) {
         this.queue = []; this.generation++;
+        if (error === 'not-allowed') this.blocked = item;
         try { this.driver.cancel(); } catch { /* Failure is surfaced below. */ }
-        this.publish(notice ?? (error === 'not-allowed' ? '브라우저가 음성 재생을 차단했어요. 듣기 버튼을 다시 눌러 주세요.'
+        this.publish(notice ?? (error === 'not-allowed' ? '브라우저가 자동재생을 차단했어요.'
           : error === 'heroine-playback-failed' ? '한서윤 V2 음성을 재생하지 못했어요. 로컬 음성 서버를 확인해 주세요.'
           : '음성을 재생하지 못했어요. 텍스트로 계속하거나 음성 설정에서 다시 확인해 주세요.'));
       } else { this.publish(); this.pump(); }

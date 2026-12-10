@@ -97,6 +97,8 @@ $env:DUOLINK_STORY_ARTWORK_KEY = $env:GOOGLE_APPLICATION_CREDENTIALS
 
 `--local-voice`는 설치된 Qwen3-TTS와 로컬 V1·V2 자산을 사용합니다. [독립 음성 엔진 설정](voice-engine/README.md)에서 준비 사항을 확인할 수 있습니다. `--openai-key-file`로 시작하면 실제 대사 생성에 OpenAI API가 사용됩니다.
 
+새 runtime에서 기존 첫인사를 쓰려면 `--voice-pack '<기존 runtime>\voice\approved-heroine'`를 붙입니다. 이 폴더에는 `approved_voice.json`과 승인된 WAV가 있어야 합니다. 같은 runtime을 쓰면 `voice/approved-heroine`의 승인 음원을 자동으로 찾습니다. 게시된 Firestore 음원은 `--shared-story-voice`로 연결합니다.
+
 프런트엔드 창에서는 다음을 실행합니다.
 
 ```powershell
