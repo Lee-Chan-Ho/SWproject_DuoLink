@@ -1,6 +1,6 @@
 export interface VoiceOption { id: string; name: string; lang: string; local: boolean }
 export interface SpeechContext { messageId: string; sessionId: string; contextId: string; speaker: 'PLAYER' | 'CHARACTER' }
-export interface SpeechCallbacks { start(): void; end(): void; error(code: string, notice?: string): void }
+export interface SpeechCallbacks { start(notice?: string): void; end(): void; error(code: string, notice?: string): void }
 export interface SpeechDriver {
   readonly supported: boolean;
   voices(): VoiceOption[];

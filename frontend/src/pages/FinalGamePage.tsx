@@ -26,7 +26,7 @@ export function finalGameDate(day:number) {
 
 const blank:PlayerProfile={name:'',age:23,year:4,semester:2,gender:'undisclosed',major:null,career_goal:null,introduction:null};
 
-type VoiceModelRow = { status: FinalVoiceStatus | null; browserVoice: string | null; refreshing: boolean };
+type VoiceModelRow = { status: FinalVoiceStatus | null; browserVoice: string | null; refreshing: boolean; failed: boolean };
 type VoiceModelSpeaker = 'player' | 'npc';
 type VoiceSelection = Pick<FinalVoiceSample,'profile_id'|'version'> | null;
 
@@ -40,13 +40,14 @@ function readVoiceSelection(storage: Storage | undefined, key: string): VoiceSel
 function useFinalVoiceModels(api: FinalBackendApi, key: string, sessionId: string) {
  const [models,setModels]=useState<({key:string}&Record<VoiceModelSpeaker,VoiceModelRow>)|null>(null);
  const requests=useRef<Partial<Record<VoiceModelSpeaker,AbortController>>>({});
- const empty={status:null,browserVoice:null,refreshing:Boolean(key)};
+ const empty={status:null,browserVoice:null,refreshing:Boolean(key),failed:false};
  const current=models?.key===key ? models : {key,player:empty,npc:empty};
 
  function read(signal:AbortSignal):Promise<VoiceModelRow> {
   const browserVoice=new BrowserSpeechDriver().voices().find(voice=>/^ko(?:-|_|$)/i.test(voice.lang)&&voice.local)?.name??null;
-  const status=key ? api.voiceStatus(sessionId||null,signal).catch(()=>({available:false})) : Promise.resolve({available:false});
-  return status.then(value=>({status:value,browserVoice,refreshing:false}));
+  const status=key ? api.voiceStatus(sessionId||null,signal) : Promise.resolve({available:false});
+  return status.then(value=>({status:value,browserVoice,refreshing:false,failed:false}),
+   ()=>({status:null,browserVoice,refreshing:false,failed:true}));
  }
  useEffect(()=>{
   const initial=new AbortController();
@@ -191,6 +192,9 @@ export function FinalGamePage({api:newApi,storage,accountSave=false,accountVoice
  const {player:playerModel,npc:npcModel,refresh:refreshVoiceModel}=useFinalVoiceModels(api,statusKey,voiceSession);
  const heroineReady=npcModel.status!==null;
  const heroineAvailable=npcModel.status?.heroine_available===true;
+ const npcModelName=npcModel.failed ? '한서윤 음성 연결 확인 실패'
+  : npcModel.status?.heroine_mode==='v2' ? '한서윤 (Qwen3-TTS V2)'
+  : heroineAvailable ? '한서윤 저장 음원' : npcModel.browserVoice;
  const cloneAvailable=Boolean(clone&&playerModel.status?.available);
  function selectVoice(sample:FinalVoiceSample|null){
   const selected=sample&&{profile_id:sample.profile_id,version:sample.version};
@@ -366,12 +370,13 @@ export function FinalGamePage({api:newApi,storage,accountSave=false,accountVoice
   models={{
   player:{name:cloneAvailable ? (playerModel.status?.player_model==='v1' ? '내 복제 음성 (Qwen3-TTS V1)' : '내 복제 음성 (Qwen3-TTS Base)') : playerModel.browserVoice,
    refreshing:playerModel.refreshing,refresh:()=>refreshVoiceModel('player')},
-  npc:{name:heroineAvailable ? '한서윤 (Qwen3-TTS V2)' : npcModel.browserVoice,
+  npc:{name:npcModelName,
    refreshing:npcModel.refreshing,refresh:()=>refreshVoiceModel('npc')},
  }}/>{recordingOpen&&accountVoiceScope&&<FinalVoiceRecording api={api} sessionId="" samples={samples} active={clone}
   onUse={selectVoice} onClose={()=>setRecordingOpen(false)}/>}</>;
  if(screen==='hidden')return quickVoice ?? null;
  const dialogueStatus=<>
+  {npcEnabled&&npcModel.failed&&<p className="voice-inline-notice" role="status">한서윤 음성 연결을 확인하지 못했어요. 음성 설정에서 NPC 음성을 다시 확인해 주세요.</p>}
   {settings.master_volume>0&&voice.notice&&<div className="voice-inline-notice">
    <span role="status">{voice.notice}</span>
    {voice.playbackBlocked&&<button type="button" className="text-button" onClick={controller.retryBlocked}>음성 재생</button>}
