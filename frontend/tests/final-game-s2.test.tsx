@@ -283,7 +283,7 @@ it('speaks the newly committed NPC reply without replaying existing messages or 
  expect(speak).toHaveBeenCalledTimes(1);
 });
 
-it('plays the opening once and requests V2 audio for the next confirmed NPC reply',async()=>{
+it('keeps chat locked while the next confirmed NPC reply is synthesized and played',async()=>{
  vi.spyOn(BrowserSpeechDriver.prototype,'voices').mockReturnValue([]);
  const browserSpeech=vi.spyOn(BrowserSpeechDriver.prototype,'speak');
  vi.spyOn(URL,'createObjectURL').mockReturnValue('blob:greeting');
@@ -292,8 +292,11 @@ it('plays the opening once and requests V2 audio for the next confirmed NPC repl
  const api=apiWith();
  vi.spyOn(api,'createFinal').mockResolvedValue(view());
  vi.spyOn(api,'voiceStatus').mockResolvedValue({available:true,heroine_available:true,heroine_mode:'v2'});
- const heroine=vi.spyOn(api,'heroineVoice').mockResolvedValue(new Blob(['fixture'],{type:'audio/wav'}));
- vi.spyOn(api,'sendTurn').mockImplementation(async(_id,request)=>{
+ const wav=new Blob(['fixture'],{type:'audio/wav'});
+ let finishSynthesis!: (value: Blob) => void;
+ const heroine=vi.spyOn(api,'heroineVoice').mockResolvedValueOnce(wav)
+  .mockImplementationOnce(()=>new Promise(resolve=>{finishSynthesis=resolve;}));
+ const send=vi.spyOn(api,'sendTurn').mockImplementation(async(_id,request)=>{
   const next=view(1);
   next.page.messages=[
    {message_id:1,turn_id:request.request_id,created_at:'now',speaker:'PLAYER',character_id:null,content:request.message},
@@ -321,6 +324,18 @@ it('plays the opening once and requests V2 audio for the next confirmed NPC repl
  await screen.findByText('새 대사예요.');
  await waitFor(()=>expect(heroine).toHaveBeenCalledTimes(2));
  expect(heroine).toHaveBeenNthCalledWith(2,{messageId:'bmsg_2',speaker:'CHARACTER',sessionId:'final_session',contextId:'a'.repeat(64)},expect.any(AbortSignal));
+ const input=screen.getByLabelText<HTMLTextAreaElement>('대화 입력');
+ expect(input.readOnly).toBe(true);
+ expect(screen.getByRole<HTMLButtonElement>('button',{name:'대사 보내기'}).disabled).toBe(true);
+ fireEvent.keyDown(input,{key:'Enter'});
+ expect(send).toHaveBeenCalledOnce();
+ await act(async()=>finishSynthesis(wav));
+ const replyAudio=vi.mocked(HTMLMediaElement.prototype.play).mock.contexts.at(-1) as HTMLAudioElement;
+ expect(replyAudio).not.toBe(audio);
+ fireEvent.playing(replyAudio);
+ expect(input.readOnly).toBe(true);
+ fireEvent.ended(replyAudio);
+ expect(input.readOnly).toBe(false);
  expect(browserSpeech).not.toHaveBeenCalled();
 });
 
@@ -354,6 +369,7 @@ it('retries a blocked greeting from the same audio without a second synthesis re
  fireEvent.ended(narration.querySelector('audio')!);
  const retry=await screen.findByRole('button',{name:'음성 재생'});
  expect(screen.queryByRole('status',{name:'첫인사 음성 준비 중'})).toBeNull();
+ expect(screen.getByLabelText<HTMLTextAreaElement>('대화 입력').readOnly).toBe(false);
  const calls=play.mock.calls.length;
  fireEvent.click(retry);
  expect(play).toHaveBeenCalledTimes(calls+1);
@@ -372,6 +388,7 @@ it('keeps saved mute and plays the pending greeting once when voice is enabled f
  fireEvent.change(screen.getByLabelText('이름 (필수)'),{target:{value:'민준'}});
  fireEvent.click(screen.getByRole('button',{name:'우리의 마지막 학기 시작'}));
  fireEvent.click(await screen.findByRole('button',{name:'내레이션 건너뛰기'}));
+ expect(screen.getByLabelText<HTMLTextAreaElement>('대화 입력').readOnly).toBe(false);
  expect(screen.queryByRole('button',{name:'첫 인사 음성 켜기'})).toBeNull();
  expect(screen.queryByRole('button',{name:'첫 인사 듣기'})).toBeNull();
  expect(speak).not.toHaveBeenCalled();
