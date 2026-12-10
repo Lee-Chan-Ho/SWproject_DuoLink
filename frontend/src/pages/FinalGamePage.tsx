@@ -192,9 +192,6 @@ export function FinalGamePage({api:newApi,storage,accountSave=false,accountVoice
  const {player:playerModel,npc:npcModel,refresh:refreshVoiceModel}=useFinalVoiceModels(api,statusKey,voiceSession);
  const heroineReady=npcModel.status!==null;
  const heroineAvailable=npcModel.status?.heroine_available===true;
- const npcModelName=npcModel.failed ? '한서윤 음성 연결 확인 실패'
-  : npcModel.status?.heroine_mode==='v2' ? '한서윤 (Qwen3-TTS V2)'
-  : heroineAvailable ? '한서윤 저장 음원' : npcModel.browserVoice;
  const cloneAvailable=Boolean(clone&&playerModel.status?.available);
  function selectVoice(sample:FinalVoiceSample|null){
   const selected=sample&&{profile_id:sample.profile_id,version:sample.version};
@@ -370,7 +367,7 @@ export function FinalGamePage({api:newApi,storage,accountSave=false,accountVoice
   models={{
   player:{name:cloneAvailable ? (playerModel.status?.player_model==='v1' ? '내 복제 음성 (Qwen3-TTS V1)' : '내 복제 음성 (Qwen3-TTS Base)') : playerModel.browserVoice,
    refreshing:playerModel.refreshing,refresh:()=>refreshVoiceModel('player')},
-  npc:{name:npcModelName,
+  npc:{name:heroineAvailable ? '한서윤 (Qwen3-TTS V2)' : npcModel.browserVoice,
    refreshing:npcModel.refreshing,refresh:()=>refreshVoiceModel('npc')},
  }}/>{recordingOpen&&accountVoiceScope&&<FinalVoiceRecording api={api} sessionId="" samples={samples} active={clone}
   onUse={selectVoice} onClose={()=>setRecordingOpen(false)}/>}</>;

@@ -311,12 +311,12 @@ it('plays the opening once and requests V2 audio for the next confirmed NPC repl
  expect(browserSpeech).not.toHaveBeenCalled();
 });
 
-it('labels a saved voice pack without claiming the V2 synthesizer is connected',async()=>{
+it('keeps the selected NPC model label when its saved audio is available',async()=>{
  const api=apiWith();
  vi.mocked(api.voiceStatus).mockResolvedValue({available:false,heroine_available:true,heroine_mode:'saved'});
  render(<FinalGamePage api={api} accountSave screen="voice"/>);
- expect(await screen.findByText(/한서윤 저장 음원/)).toBeTruthy();
- expect(screen.queryByText(/Qwen3-TTS V2/)).toBeNull();
+ expect(await screen.findByText(/한서윤 \(Qwen3-TTS V2\)/)).toBeTruthy();
+ expect(screen.queryByText(/한서윤 저장 음원/)).toBeNull();
 });
 
 it('retries a blocked greeting from the same audio without a second synthesis request',async()=>{
