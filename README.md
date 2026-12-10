@@ -151,7 +151,7 @@ $env:DUOLINK_FINAL_HEROINE_PROFILE = '<기존 V2 model.json>'
 
 `--signup-policy signup-ko-v2`는 `--firebase-game`과 함께 지정하는 **별도 명시적 가입 활성화 옵션**입니다. 기존 개인정보 필수 동의·업데이트 선택 동의·수신 해지 기능을 유지합니다. 이미지나 음성이 필요 없으면 각각 `--story-artwork`, `--local-voice`와 해당 설정을 생략합니다. `--story-artwork`는 공용 이미지 조회이며 신규 생성 worker를 시작하지 않고 `DUOLINK_GENERATION=0`을 유지합니다. `--local-voice`는 기존 자산만 사용하고 캐시는 새 runtime 안에 둡니다.
 
-이미 사용 중인 Windows A 시연 환경에서 이어서 플레이할 때는 같은 저장소의 무시된 .local/firebase-final-demo 경로를 지정할 수 있습니다. 이 경로에서는 기존 설치 위치를 먼저 확인하며, 다른 실행 환경에서는 음성 자산 경로를 명시합니다. 승인된 사전 생성 음원은 --voice-pack 또는 --shared-story-voice로 연결합니다. 외부 사용자의 새 NPC 대사 실시간 합성은 --remote-npc-voice를 별도로 설정합니다.
+이미 사용 중인 Windows A 시연 환경에서 이어서 플레이할 때는 같은 저장소의 무시된 `.local/firebase-final-demo` 경로를 지정할 수 있습니다. 이 경로에서는 기존 설치 위치를 먼저 확인하며, 다른 실행 환경에서는 음성 자산 경로를 명시합니다. 새 runtime에서 기존 첫인사를 쓰려면 `--voice-pack '<기존 runtime>\voice\approved-heroine'`를 붙입니다. 이 폴더에 `approved_voice.json`과 승인된 WAV가 있어야 합니다. 게시된 Firestore 사전 음원은 `--shared-story-voice`로 연결합니다. 외부 사용자의 새 NPC 대사 실시간 합성은 `--remote-npc-voice`를 별도로 설정합니다.
 
 별도 PowerShell을 저장소 루트에서 열고, 같은 새 runtime 안에 Frontend와 상대 경로가 참조하는 contracts를 복사합니다. 기존 의존성은 junction으로 참조하고 cache/build는 runtime으로 지정합니다. 아래 경로의 web 복사본은 새 경로여야 하며 기존 사용자 복사본을 덮어쓰지 않습니다.
 
