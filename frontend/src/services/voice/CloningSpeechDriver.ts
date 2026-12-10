@@ -59,18 +59,20 @@ export class CloningSpeechDriver<Profile = ServerVoiceProfile> implements Speech
   speak(text: string, voice: VoiceOption, callbacks: SpeechCallbacks, context?: SpeechContext) {
     const generation = ++this.generation, profile = this.profile;
     const valid = () => this.generation === generation;
-    const browser = () => {
+    const browser = (notice?: string) => {
       if (!valid()) return;
       clearTimeout(this.timer); this.cleanAudio();
       const selected = this.fallback.voices().find(item => /^ko(?:-|_|$)/i.test(item.lang) && item.local);
-      if (!this.fallback.supported || !selected) { callbacks.error('voice-unavailable'); return; }
-      this.fallback.speak(text, selected, { start: () => { if (valid()) callbacks.start(); }, end: () => { if (valid()) callbacks.end(); }, error: code => { if (valid()) callbacks.error(code); } }, context);
+      if (!selected) { callbacks.error('voice-unavailable'); return; }
+      this.fallback.speak(text, selected, { start: () => { if (valid()) callbacks.start(notice); }, end: () => { if (valid()) callbacks.end(); }, error: code => { if (valid()) callbacks.error(code); } }, context);
     };
     const heroine = this.heroineSynthesis(context);
     const player = this.enabled && profile && context?.speaker === 'PLAYER'
       && (context.messageId === 'player-preview' || (context.contextId && context.sessionId));
     if (!context || (!heroine && !player)) {
-      if (voice.id === 'duolink-clone' || voice.id === 'duolink-heroine') browser();
+      if (context?.speaker === 'CHARACTER' && this.client.synthesizeHeroine && !this.heroineEnabled && context.messageId !== 'preview') {
+        browser('한서윤 V2 실시간 합성이 연결되지 않아 기본 한국어 음성으로 재생해요.');
+      } else if (voice.id === 'duolink-clone' || voice.id === 'duolink-heroine') browser();
       else this.fallback.speak(text, voice, callbacks, context);
       return;
     }
@@ -83,7 +85,7 @@ export class CloningSpeechDriver<Profile = ServerVoiceProfile> implements Speech
       if (!valid() || settled) return;
       settled = true; clearTimeout(this.timer); abort.abort(); this.pending = null;
       if (heroine) {
-        if (cause instanceof Error && cause.name === 'HeroineVoiceClipMissing') { browser(); return; }
+        if (cause instanceof Error && cause.name === 'HeroineVoiceUnavailable') { browser(cause.message); return; }
         const code = cause instanceof DOMException && cause.name === 'NotAllowedError' ? 'not-allowed' : 'heroine-playback-failed';
         this.cleanAudio();
         callbacks.error(code, cause instanceof Error && cause.name === 'HeroineVoiceError' ? cause.message : undefined);

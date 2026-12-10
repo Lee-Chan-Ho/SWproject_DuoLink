@@ -122,11 +122,11 @@ export class TtsController {
     this.timer = setTimeout(() => finish('start-timeout'), this.driver.prepareTimeoutMs?.(speechContext) ?? this.driver.startTimeoutMs ?? 10000);
     try {
       this.driver.setVolume?.(dialogueVolume(this.settings, item.speaker));
-      this.driver.speak(item.text, voice, { start: () => {
+      this.driver.speak(item.text, voice, { start: notice => {
         if (!valid()) return;
         clearTimeout(this.timer); this.timer = setTimeout(() => finish('speech-timeout'), 180000);
         this.playing = true;
-        this.publish();
+        this.publish(notice);
       }, end: () => finish(), error: (code, notice) => finish(code, notice) }, speechContext);
     } catch { finish('speech-failed'); }
   }

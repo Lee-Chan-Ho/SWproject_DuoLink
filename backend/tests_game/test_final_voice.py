@@ -13,7 +13,7 @@ from app.config import get_ollama_settings
 from app.main import create_app
 from app.media_api.schemas import RegisterScope
 from app.services.ollama_provider import OllamaProvider
-from final_story_support import proposal
+from final_story_support import PlannedProvider, proposal
 from test_final_api_s1 import factory
 from validation_support import FakeVerifier, grant
 
@@ -23,8 +23,9 @@ def test_shared_npc_voice_plays_only_an_exact_confirmed_line(tmp_path, monkeypat
 
     token, origin = 'Bearer fixture-player', 'https://game.example'
     verifier = FakeVerifier({token: grant('player', 'scope_player', frozenset({'media:read'}))})
+    provider = PlannedProvider()
     app = create_app(tmp_path/'game.sqlite3', media_settings=Settings(tmp_path/'media.sqlite3'), session_verifier=verifier,
-                     enable_final_api=True, firebase_game_accounts=True)
+                     enable_final_api=True, firebase_game_accounts=True, story_mode='director', provider=provider)
     with io.BytesIO() as buffer:
         with wave.open(buffer, 'wb') as pcm:
             pcm.setparams((1, 2, 24000, 0, 'NONE', 'not compressed'))
@@ -46,7 +47,9 @@ def test_shared_npc_voice_plays_only_an_exact_confirmed_line(tmp_path, monkeypat
     path = '/api/account/game/voice/npc-preview'
     with TestClient(app, base_url=origin, client=('192.0.2.1', 1234)) as client:
         app.state.repository.register_scope(RegisterScope(scope_id='scope_player', kind='USER', principal_id='player'))
-        assert client.get('/api/account/game/voice', headers=headers).json() == {'available':False,'heroine_available':True}
+        assert client.get('/api/account/game/voice', headers=headers).json() == {
+            'available': False, 'heroine_available': True, 'heroine_mode': 'saved',
+        }
         assert client.post(path, json={}).status_code == 401
         assert client.post(path, json={}, headers={**headers,'Origin':'https://other.example'}).status_code == 403
         assert client.post(path, json={}, headers=headers).content == wav
@@ -63,9 +66,32 @@ def test_shared_npc_voice_plays_only_an_exact_confirmed_line(tmp_path, monkeypat
         response = client.post(path, json={}, headers=headers)
         assert response.status_code == 404 and response.json()['detail']['code'] == 'FINAL_VOICE_CLIP_MISSING'
         monkeypatch.setenv('DUOLINK_REMOTE_NPC_VOICE', '1')
+        monkeypatch.setattr(final_sessions, 'configured_heroine', lambda: None)
+        unavailable = client.post(path, json={}, headers=headers)
+        assert unavailable.status_code == 503 and unavailable.json()['detail']['code'] == 'FINAL_VOICE_V2_UNAVAILABLE'
         monkeypatch.setattr(final_sessions, 'configured_heroine', lambda: object())
-        monkeypatch.setattr(final_sessions, 'synthesize_heroine', lambda _profile, text: text.encode())
+        synthesized = []
+        def synthesize(_profile, text):
+            synthesized.append(text)
+            return text.encode()
+        monkeypatch.setattr(final_sessions, 'synthesize_heroine', synthesize)
+        assert client.get(final+'/voice', headers=headers).json()['heroine_mode'] == 'v2'
+        assert client.post(final+'/voice', headers=headers, json=opening).content == wav
+        assert synthesized == []
         assert client.post(path, json={}, headers=headers).content == line.encode()
+        player_line = '함께 이야기하고 싶어요.'
+        provider.set(player_line, proposal())
+        turn = client.post(final.removesuffix('/final')+'/turns', headers=headers, json={
+            'request_id':'voice_test', 'expected_state_version':0, 'message':player_line,
+        })
+        assert turn.status_code == 200
+        npc = next(message for message in turn.json()['messages'] if message['speaker'] == 'CHARACTER')
+        context = client.get(final, headers=headers).json()['scene_mapping']['context_id']
+        reply = client.post(final+'/voice', headers=headers, json={
+            'speaker':'CHARACTER', 'context_id':context, 'message_id':f'bmsg_{npc["message_id"]}',
+        })
+        assert reply.status_code == 200 and reply.content == npc['content'].encode()
+        assert synthesized == [line, npc['content']]
 
 
 def test_account_can_preview_voice_before_creating_a_game(tmp_path, monkeypatch):
@@ -151,7 +177,9 @@ def test_local_voice_preview_and_confirmed_chat_are_separate(tmp_path, monkeypat
         voice = path + '/final/voice'
         body = {'reference': base64.b64encode(b'fixture-pcm').decode(), 'transcript': '제 목소리입니다.'}
         assert browser.get(voice).status_code == 401
-        assert browser.get(voice, headers=headers).json() == {'available': True, 'player_model': 'v1', 'heroine_available': True}
+        assert browser.get(voice, headers=headers).json() == {
+            'available': True, 'player_model': 'v1', 'heroine_available': True, 'heroine_mode': 'v2',
+        }
         assert browser.post(voice, headers={**headers, 'Origin': 'http://outside.invalid'}, json={**body, 'preview': '시험'}).status_code == 403
         assert browser.post(voice, headers={**headers, 'X-Forwarded-For': '192.0.2.1'}, json={**body, 'preview': '시험'}).status_code == 403
         assert browser.post(voice, headers=headers, json={**body, 'reference': '?', 'preview': '시험'}).status_code == 422
