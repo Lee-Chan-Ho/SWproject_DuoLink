@@ -10,6 +10,7 @@ p.add_argument('--port', type=int, default=8000)
 p.add_argument('--story-provider', choices=('ollama', 'openai'), default=None)
 p.add_argument('--debug-turns', action='store_true', help='Write private turn traces inside this runtime')
 p.add_argument('--story-artwork', action='store_true', help='Enable shared Firestore artwork explicitly')
+p.add_argument('--comfy-models', type=Path, help='Enable private final-scene generation through local ComfyUI on port 8188')
 p.add_argument('--local-voice', action='store_true', help='Enable explicitly configured local final-story voices')
 p.add_argument('--voice-pack', type=Path, help='Read a locally approved authored voice pack')
 p.add_argument('--shared-story-voice', action='store_true', help='Read the published Firestore voice catalog')
@@ -25,6 +26,8 @@ if not 1 <= a.port <= 65535:
     p.error('port outside 1..65535')
 if a.signup_policy and not a.firebase_game:
     p.error('--signup-policy requires --firebase-game')
+if a.comfy_models is not None and (not a.firebase_game or a.mock_story):
+    p.error('--comfy-models requires --firebase-game and the real story mode')
 if a.shared_story_voice and not a.firebase_game:
     p.error('--shared-story-voice requires --firebase-game')
 if a.remote_npc_voice and not (a.firebase_game and a.local_voice):
@@ -89,6 +92,13 @@ if provider == 'openai' and not a.mock_story:
                 os.environ[key] = value
 
 opt_in = {}
+if a.comfy_models is not None:
+    models = a.comfy_models.expanduser().resolve()
+    required_models = ('diffusion_models/z_image_turbo_bf16.safetensors',
+                       'text_encoders/qwen_3_4b.safetensors', 'vae/ae.safetensors')
+    if any(not (models / name).is_file() for name in required_models):
+        p.error('--comfy-models must contain the pinned Z-Image diffusion model, text encoder and VAE')
+    opt_in.update(DUOLINK_GENERATION='1', DUOLINK_FINAL_COMFY_MODELS=str(models))
 if a.firebase_game:
     names = ('DUOLINK_FIREBASE_PROJECT_ID', 'GOOGLE_APPLICATION_CREDENTIALS')
     if not all(os.getenv(name) for name in names):

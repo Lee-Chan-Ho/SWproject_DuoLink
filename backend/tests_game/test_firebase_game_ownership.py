@@ -1,9 +1,12 @@
+from dataclasses import replace
 from fastapi.testclient import TestClient
 
 from app.main import create_app
 from app.image_manager.generation_models import ComposeRequest
 from app.media_api.schemas import CommitEvent, RegisterScope
 from app.workers.generation import GenerationWorker
+from app.schemas.game import ChatMessage
+from final_story_support import PlannedProvider
 from validation_support import FakeComfy, FakeVerifier, compose_body, grant, settings, snapshot
 
 
@@ -117,3 +120,51 @@ def test_current_scene_returns_private_worker_result_without_promoting_it(tmp_pa
         assert client.get(next_url, headers=alice).content == comfy.data
         queue.cancel(job_id, 'scope_alice', 1)
         assert client.get(next_url, headers=alice).content == fallback
+
+
+def test_confirmed_new_final_scene_queues_a_private_comfy_background(tmp_path, monkeypatch):
+    headers = {'Authorization': 'Bearer fixture-alice'}
+    verifier = FakeVerifier({headers['Authorization']: grant('alice', 'scope_alice', frozenset({'media:read'}))})
+    monkeypatch.setattr('app.media_bootstrap.start_final_worker', lambda *_: None)
+    app = create_app(tmp_path/'game.sqlite3',
+                     media_settings=replace(settings(tmp_path), final_comfy_models=tmp_path/'models'),
+                     story_mode='director', provider=PlannedProvider(), session_verifier=verifier,
+                     enable_final_api=True, firebase_game_accounts=True)
+
+    def confirmed_transition(_processor, previous, body, _bundle, _history, _memories):
+        current = previous.model_copy(deep=True)
+        current.state_version += 1
+        if body.request_id == 'confirm_scene':
+            current.scene.revision += 1
+            current.scene.location_id = 'loc_campus'
+            current.story.event_status['event_01_first_meeting'] = 'COMPLETED'
+            current.story.event_results['event_01_first_meeting'] = 'good_impression'
+            current.story.active_event_id = 'event_02_team_agreement'
+            current.story.event_status['event_02_team_agreement'] = 'ACTIVE'
+        return current, ChatMessage(speaker='CHARACTER', character_id='character_01', content='좋아요.'), []
+
+    monkeypatch.setattr('app.services.final_turn.FinalTurnProcessor.process', confirmed_transition)
+    with TestClient(app) as client:
+        app.state.repository.register_scope(RegisterScope(scope_id='scope_alice', kind='USER', principal_id='alice'))
+        created = client.post('/api/sessions', headers=headers, json={'world_id':'duolink_final', 'profile':{'name':'테스트'}})
+        root = '/api/sessions/' + created.json()['state']['session_id']
+        assert not client.get(root+'/final', headers=headers).json()['scene_mapping']['generation_allowed']
+        body = {'request_id':'confirm_scene', 'expected_state_version':0, 'message':'캠퍼스로 이동해요.'}
+        assert client.post(root+'/turns', headers=headers, json=body).status_code == 200
+        assert client.post(root+'/turns', headers=headers, json=body).status_code == 200
+        assert client.post(root+'/turns', headers=headers, json={
+            'request_id':'same_scene', 'expected_state_version':1, 'message':'오늘은 날이 좋네요.',
+        }).status_code == 200
+        scene = client.get(root+'/final', headers=headers).json()['scene_mapping']
+        assert scene['generation_allowed']
+        url = root + '/final/artwork/' + scene['context_id']
+        assert client.get(url, headers=headers).json() == {'slots':{}, 'pending':True}
+        comfy = FakeComfy()
+        worker = GenerationWorker(app.state.generation_queue, app.state.composer.registry, app.state.assets, comfy)
+        assert worker.step() == 'RUNNING'
+        assert worker.step() == 'REVIEW_PENDING'
+        assert worker.step() == 'IDLE'
+        assert len(comfy.submissions) == 1
+        manifest = client.get(url, headers=headers).json()
+        assert 'pending' not in manifest and manifest['slots']['background'].startswith('local:')
+        assert client.get(url+'?slot=background', headers=headers).content == comfy.data

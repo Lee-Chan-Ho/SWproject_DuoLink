@@ -23,7 +23,8 @@ GAME_STATE = (
     'final_suggestions',
 )
 MEDIA_STATE = ('repository', 'session_verifier', 'generation_queue', 'assets', 'composer',
-               'reviews', 'asset_queries', 'admin_queries', 'uploads', 'voice', 'signup_gateway', 'firebase_gateway')
+               'reviews', 'asset_queries', 'admin_queries', 'uploads', 'voice', 'signup_gateway', 'firebase_gateway',
+               'final_scene_generation')
 
 
 class GameCors:

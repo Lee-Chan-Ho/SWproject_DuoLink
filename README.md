@@ -1,5 +1,7 @@
 # 듀오링크 (DuoLink)
 
+> **2026-12-10:** 최종 스토리의 새 장면 배경 생성은 `--comfy-models` 옵션으로 사용할 수 있습니다. 전용 이벤트 CG, 개인화 CG와 게임 저장·작업 등록 간의 원자적 전달은 후속 범위입니다.
+
 > **2026-12-08: 역할 B 동결본과 역할 A 고정본을 바탕으로 통합 후보 준비 중입니다.** I1.7-R1에서 지정 계약·UI·Narration 보완을 정적으로 완료했고 I1.8 검토 준비 상태입니다. Commit/Push 승인은 별도이며 Git 충돌 해결과 실제 통합 검증은 별개입니다. 전체 제품 **PARTIAL**, 전체 기술 검증·최종 사용자 품질·출시 승인 **PENDING**입니다. 공용 이미지 및 확정 대사 음성 연결은 구현됐지만 통합 실환경 검증 전입니다. 신규 이미지 자동 생성 producer/outbox·최종 recipe·정식 CG binding과 개인화 CG는 미완료입니다. [현재 상태](docs/PROJECT_STATUS.md)
 
 듀오링크는 PC 웹에서 플레이하는 AI 인터랙티브 연애 시뮬레이션입니다. **우리의 마지막 학기**에서 플레이어는 한서윤과 자유롭게 대화하며 팀 프로젝트, 진로 고민, 졸업을 함께 겪습니다. OpenAI API 우선 경로와 별도로 보존한 Ollama 경로에서 생성하는 한국어 대화가 사전에 설계한 이야기와 이어집니다. 두 Provider 사이의 자동 전환은 없습니다.
@@ -149,7 +151,9 @@ $env:DUOLINK_FINAL_HEROINE_PROFILE = '<기존 V2 model.json>'
 
 키 파일 대신 Backend 환경의 `OPENAI_API_KEY`를 숨김 입력으로 설정하고 `--openai-key-file`을 생략할 수 있습니다. 파일을 명시하면 환경 키보다 우선하며 파일 오류 시 환경 키로 대체하지 않습니다. Provider 선택은 명시 CLI → 키 파일이면 OpenAI → 환경 → 호환용 Ollama 순서입니다. 모델 CLI → 환경 → B 기본값 순서이며 잘못된 조합·환경 Provider·Moderation은 설정 오류입니다.
 
-`--signup-policy signup-ko-v2`는 `--firebase-game`과 함께 지정하는 **별도 명시적 가입 활성화 옵션**입니다. 기존 개인정보 필수 동의·업데이트 선택 동의·수신 해지 기능을 유지합니다. 이미지나 음성이 필요 없으면 각각 `--story-artwork`, `--local-voice`와 해당 설정을 생략합니다. `--story-artwork`는 공용 이미지 조회이며 신규 생성 worker를 시작하지 않고 `DUOLINK_GENERATION=0`을 유지합니다. `--local-voice`는 기존 자산만 사용하고 캐시는 새 runtime 안에 둡니다.
+`--signup-policy signup-ko-v2`는 `--firebase-game`과 함께 지정하는 **별도 명시적 가입 활성화 옵션**입니다. 기존 개인정보 필수 동의·업데이트 선택 동의·수신 해지 기능을 유지합니다. `--story-artwork`는 공용 이미지 조회를 켭니다. `--local-voice`는 기존 자산만 사용하고 캐시는 runtime 안에 둡니다.
+
+새 장면 생성이 필요한 시연에서는 ComfyUI를 `127.0.0.1:8188`에 실행하고 같은 백엔드 명령에 `--comfy-models (Join-Path $env:LOCALAPPDATA 'Comfy-Desktop\ComfyUI-Shared\models')`를 추가합니다. 저장된 사건 CG를 우선합니다. 이미지가 없는 장면 전환은 기존 Z-Image 워커에 배경 생성으로 전달하며, 준비 중에는 기존 장면 이미지를 표시합니다. 자동 생성 배경은 해당 게임 소유자에게 비공개로 표시됩니다.
 
 이미 사용 중인 Windows A 시연 환경에서 이어서 플레이할 때는 같은 저장소의 무시된 `.local/firebase-final-demo` 경로를 지정할 수 있습니다. 이 경로에서는 기존 설치 위치를 먼저 확인하며, 다른 실행 환경에서는 음성 자산 경로를 명시합니다. 새 runtime에서 기존 첫인사를 쓰려면 `--voice-pack '<기존 runtime>\voice\approved-heroine'`를 붙입니다. 이 폴더에 `approved_voice.json`과 승인된 WAV가 있어야 합니다. 게시된 Firestore 사전 음원은 `--shared-story-voice`로 연결합니다. 외부 사용자의 새 NPC 대사 실시간 합성은 `--remote-npc-voice`를 별도로 설정합니다.
 

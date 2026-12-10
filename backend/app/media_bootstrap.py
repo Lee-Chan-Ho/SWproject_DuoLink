@@ -1,11 +1,14 @@
 """Internal role-A foundation. Public game/auth routes remain owned by B."""
 from __future__ import annotations
 
+import logging
 import os
 import secrets
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from sqlite3 import Error as DatabaseError
+from threading import Event, Thread
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -27,6 +30,8 @@ from app.workers.upload import UploadStore
 from app.media_api.access import MediaAccess,SessionVerifier
 from app.media_api.admin import AdminQueries
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -45,10 +50,13 @@ class Settings:
     voice_engine_configured: bool = False
     voice_directory: Path | None = None
     firebase_signup_policy: str | None = None
+    final_comfy_models: Path | None = None
 
     def __post_init__(self):
         if self.reviewer_token and self.internal_token and secrets.compare_digest(self.reviewer_token.encode(),self.internal_token.encode()):
             raise ValueError('Review and internal service credentials must be separate')
+        if self.final_comfy_models is not None and not self.generation_enabled:
+            raise ValueError('Final-scene generation requires the media generation worker')
 
     @classmethod
     def from_environment(cls) -> Settings:
@@ -67,8 +75,40 @@ class Settings:
             voice_enabled=os.getenv('DUOLINK_VOICE')=='1',
             voice_engine_configured=os.getenv('DUOLINK_VOICE_ENGINE_CONFIGURED')=='1',
             firebase_signup_policy=os.getenv('DUOLINK_FIREBASE_SIGNUP_POLICY') or None,
+            final_comfy_models=Path(os.environ['DUOLINK_FINAL_COMFY_MODELS']) if os.getenv('DUOLINK_FINAL_COMFY_MODELS') else None,
             voice_directory=Path(os.environ['DUOLINK_VOICE_DIRECTORY']) if os.getenv('DUOLINK_VOICE_DIRECTORY') else None,
         )
+
+
+def start_final_worker(state, model_directory, cleanup):
+    from app.workers.comfy_client import ComfyClient, ModelVerifier
+    from app.workers.generation import GenerationWorker
+
+    registry = state.composer.registry
+    client = ComfyClient(verifier=ModelVerifier(model_directory, registry.root/'experiments/model-lock.json',
+                                               registry.model_lock_sha256))
+    worker = GenerationWorker(state.generation_queue, registry, state.assets, client)
+    stop = Event()
+
+    def run():
+        try:
+            while not stop.is_set():
+                try:
+                    worker.step()
+                except (DatabaseError, OSError, RepositoryError):
+                    logger.exception('Final-scene generation worker error')
+                stop.wait(1)
+        finally:
+            client.close()
+
+    thread = Thread(target=run, name='duolink-scene-generation', daemon=True)
+    thread.start()
+
+    def shutdown():
+        stop.set()
+        thread.join(timeout=2)
+
+    cleanup.callback(shutdown)
 
 
 def create_app(settings: Settings | None = None, *, ollama_responder: Responder | None = None, session_verifier:SessionVerifier|None=None, allow_development_voice:bool=False) -> FastAPI:
@@ -105,6 +145,9 @@ def create_app(settings: Settings | None = None, *, ollama_responder: Responder 
             recovery = None
             if settings.generation_enabled:
                 application.state.composer = SceneComposer(application.state.repository, WorkflowRegistry(), application.state.assets)
+            application.state.final_scene_generation = settings.final_comfy_models is not None
+            if settings.final_comfy_models is not None:
+                start_final_worker(application.state, settings.final_comfy_models, cleanup)
             if settings.storage_config:
                 storage = S3Storage(settings.storage_config)
                 cleanup.callback(storage.close)

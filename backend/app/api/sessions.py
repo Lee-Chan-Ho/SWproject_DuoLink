@@ -115,7 +115,12 @@ def submit_turn(session_id: str, body: TurnRequest, store: Store, token: Token, 
         history, memories = store.story_context(session_id, token, prepared,
             history_messages=2*getattr(processor.provider,'history_turns',6))
         approved_state, reply, new_memories = processor.process(prepared, body, bundle, history, memories)
-        return store.commit_turn(session_id, token, body, approved_state, reply, new_memories,narration_bundle=bundle)
+        result = store.commit_turn(session_id, token, body, approved_state, reply, new_memories,narration_bundle=bundle)
+        if (prepared.world_id == 'duolink_final' and isinstance(token, AccountGameAccess)
+                and getattr(request.app.state, 'final_scene_generation', False)):
+            from app.image_manager.final_generation import enqueue_background
+            enqueue_background(request.app.state, token, prepared, approved_state, bundle)
+        return result
     approved_state, reply = processor.process(prepared, body)
     return store.commit_turn(session_id, token, body, approved_state, reply,narration_bundle=bundle)
 

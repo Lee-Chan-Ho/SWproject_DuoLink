@@ -314,11 +314,12 @@ async def final_voice(session_id: str, request: Request, store: Store, token: To
     return response
 
 @router.get('/{session_id}/final',response_model=FinalSnapshot)
-def get_final(session_id:str,store:Store,token:Token,scenarios:Scenarios):
+def get_final(session_id:str,store:Store,token:Token,scenarios:Scenarios,request:Request):
     state=store.get_state(session_id,token);bundle=scenarios.for_state(state)
     if not isinstance(state,FinalGameState): raise SessionNotFound(session_id)
     from app.services.final_scene import final_snapshot
-    return final_snapshot(state,bundle)
+    return final_snapshot(state,bundle,generation_enabled=isinstance(token, AccountGameAccess)
+                          and getattr(request.app.state, 'final_scene_generation', False))
 
 
 @router.get('/{session_id}/final/artwork/{context_id}')

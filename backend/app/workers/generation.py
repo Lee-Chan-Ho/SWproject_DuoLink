@@ -35,6 +35,10 @@ class GenerationWorker:
         self.queue,self.registry,self.assets,self.client=queue,registry,assets,client
         self.worker_id=worker_id or 'worker_'+uuid4().hex; self.current=None
 
+    def step(self):
+        self.queue.synchronize()
+        return self.tick()
+
     def _references(self, job, plan):
         resolved={}; rows={}
         with self.queue.repository.connection() as connection:
@@ -149,10 +153,7 @@ def main():
     queue=GenerationQueue(repository); worker=GenerationWorker(queue,registry,assets,client)
     try:
         while True:
-            try: queue.synchronize()
-            except RepositoryError as error:
-                if error.code!='GENERATION_QUEUE_FULL': raise
-            result=worker.tick()
+            result=worker.step()
             print(json.dumps({'worker_id':worker.worker_id,'status':result}),flush=True)
             if arguments.once: break
             time.sleep(1)
