@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { canReview, canVisit, roleLabels, type MockAccount } from '../services/mockAuth';
 import { LineIcon } from './LineIcon';
 
-export function PortalNavigation({ account, path, mode, onNavigate, onLogout, accountMenu = false, voiceTargetRef }: {
-  account: MockAccount; path: string; mode: 'firebase' | 'mock'; onNavigate(path: string): void; onLogout(): void; accountMenu?: boolean; voiceTargetRef?(target: HTMLElement | null): void;
+export function PortalNavigation({ account, path, mode, onNavigate, onLogout, onHome, accountMenu = false, voiceTargetRef }: {
+  account: MockAccount; path: string; mode: 'firebase' | 'mock'; onNavigate(path: string): void; onLogout(): void; onHome?(): void; accountMenu?: boolean; voiceTargetRef?(target: HTMLElement | null): void;
 }) {
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -41,7 +41,10 @@ export function PortalNavigation({ account, path, mode, onNavigate, onLogout, ac
     : managementArea && canVisit(account, path) ? [...(account.role === 'ADMIN' ? [{ path: '/admin', title: '자산 관리' }] : []), { path: '/review', title: '품질 검토' },
       ...(account.role === 'ADMIN' ? [{ path: '/admin/audit', title: '원본 접근 이력' }] : [])] : [];
   return <>
-    <nav className="account-nav" aria-label="계정 메뉴"><a href="/game" aria-label="DUOLINK 홈" onClick={event => { event.preventDefault(); onNavigate('/game'); }}>DUOLINK</a>
+    <nav className="account-nav" aria-label="계정 메뉴"><a href="/game" aria-label="DUOLINK 홈" onClick={event => {
+      event.preventDefault(); closeMenu();
+      if (onHome) onHome(); else onNavigate('/game');
+    }}>DUOLINK</a>
       {main.length > 0 && <div className="account-links">{main.map(item => <a key={item.path} href={item.path} aria-current={item.active ? 'page' : undefined}
         onClick={event => { event.preventDefault(); onNavigate(item.path); }}>{item.title}</a>)}</div>}
       <div className="account-controls">{account.role !== 'PLAYER' && <span>{roleLabels[account.role]}</span>}{mode === 'mock' && <span className="preview-pill">목 계정</span>}
