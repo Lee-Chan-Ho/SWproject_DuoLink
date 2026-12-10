@@ -234,14 +234,18 @@ export function FinalGamePage({api:newApi,storage,accountSave=false,accountVoice
   action();
  }
  const [speech,setSpeech]=useState<{context:string;messages:GameMessage[];opening?:boolean}>({context:'',messages:[]});
- const handledSpeech=useRef<typeof speech|null>(null);
+ const [dispatchedSpeech,setDispatchedSpeech]=useState<typeof speech|null>(null);
+ const hasNpcSpeech=speech.messages.some(message=>message.speaker==='CHARACTER');
+ const canDispatchSpeech=(!hasNpcSpeech||heroineReady)&&(!speech.opening||(npcEnabled&&!!voice.voiceName));
+ const waitsForNpcStatus=hasNpcSpeech&&!heroineReady&&!npcModel.failed&&npcEnabled;
+ const speechPending=speech!==dispatchedSpeech&&(canDispatchSpeech||waitsForNpcStatus)
+  &&speech.messages.some(message=>dialogueVolume(settings,message.speaker)>0);
+ const voiceBusy=speechPending||voice.speaking!==null||voice.queued>0;
  useEffect(()=>{
-  if (handledSpeech.current===speech) return;
-  if (!heroineReady&&speech.messages.some(message=>message.speaker==='CHARACTER')) return;
-  if (speech.opening&&(!npcEnabled||!voice.voiceName)) return;
-  handledSpeech.current=speech;
+  if(dispatchedSpeech===speech||!canDispatchSpeech)return;
   controller.consume(speech.context,speech.messages);
- },[controller,speech,heroineReady,npcEnabled,voice.voiceName]);
+  setDispatchedSpeech(speech);
+ },[controller,speech,dispatchedSpeech,canDispatchSpeech]);
  function errorMessage(error:unknown){if(error instanceof GameApiError)return error.code==='STATE_CONFLICT'?'다른 곳에서 이야기가 진행됐어요. 현재 장면을 다시 불러올 수 있습니다.':error.code==='SESSION_ENDED'?'이미 끝난 이야기입니다. 대화 기록을 열거나 처음으로 돌아가세요.':'연결을 확인한 뒤 현재 장면을 다시 불러와 주세요.';return '연결을 확인한 뒤 다시 시도해 주세요.';}
  async function run(task:()=>Promise<void>){
   if(busy)return;
@@ -283,7 +287,7 @@ export function FinalGamePage({api:newApi,storage,accountSave=false,accountVoice
   sceneHeading.current?.focus({preventScroll:true});
  }
  async function resume(){const id=api.savedSessionId();if(!id){setNotice(accountSave?'계정에 저장된 이야기가 없습니다.':'이 탭에 저장된 세션이 없습니다.');return;}api.selectSession(id);accept(await api.finalView(id));}
- async function send(retry=false){if(!view||view.state.story.ending_id)return;const id=view.state.session_id,pending=api.pendingRequest(id);
+ async function send(retry=false){if(!view||view.state.story.ending_id||voiceBusy)return;const id=view.state.session_id,pending=api.pendingRequest(id);
   if(pending&&!retry)return;
   const request=retry?pending:{request_id:crypto.randomUUID(),expected_state_version:view.state.state_version,message:draft.trim()};
   if(!request||!request.message)return;
@@ -366,16 +370,19 @@ export function FinalGamePage({api:newApi,storage,accountSave=false,accountVoice
  </>;
  const composer=view&&!narrating&&!ending&&<section className="final-dialogue final-composer" aria-label="자유 대화">
    {turnAction&&<p className="final-feedback" role="status">{turnAction==='checking'?'이전 답변을 확인하고 있어요…':'서윤이 답장을 쓰고 있어요…'}</p>}
+   {!turnAction&&voiceBusy&&<p className="final-feedback" role="status">
+    {voice.playing?'음성 재생이 끝나면 다음 대사를 입력할 수 있어요.':'음성을 준비하고 있어요. 잠시만 기다려 주세요.'}
+   </p>}
    {!busy&&pending&&<div className="final-feedback final-recovery" role="status">
     <p>방금 보낸 대사의 답변을 아직 확인하지 못했어요.</p>
-    <button type="button" className="secondary-button" onClick={()=>void run(()=>send(true))}>이전 답변 확인</button>
+    <button type="button" className="secondary-button" disabled={voiceBusy} onClick={()=>void run(()=>send(true))}>이전 답변 확인</button>
    </div>}
    {!pending&&notice&&<div className="final-feedback final-recovery" role={recoveryNeeded?'alert':'status'}>
     <p>{notice}</p>
     {recoveryNeeded&&<button type="button" className="secondary-button" onClick={()=>void run(async()=>accept(await api.finalView(view.state.session_id)))}>현재 장면 다시 불러오기</button>}
    </div>}
    <ChatInput id="final-dialogue-input" label="대화 입력" maxLength={2000} focusOnUnlock={false}
-    value={draft} locked={busy||pending} onChange={changeDraft} onSubmit={()=>void run(()=>send())}/>
+    value={draft} locked={busy||pending||voiceBusy} onChange={changeDraft} onSubmit={()=>void run(()=>send())}/>
   {dialogueStatus}
  </section>;
  const sceneCaption=view&&<>
