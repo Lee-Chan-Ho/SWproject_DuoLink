@@ -372,7 +372,10 @@ export function FinalGamePage({api:newApi,storage,accountSave=false,accountVoice
   onUse={selectVoice} onClose={()=>setRecordingOpen(false)}/>}</>;
  if(screen==='hidden')return quickVoice ?? null;
  const dialogueStatus=<>
-  {settings.master_volume>0&&voice.notice&&<p className="voice-inline-notice" role="status">{voice.notice}</p>}
+  {settings.master_volume>0&&voice.notice&&<div className="voice-inline-notice">
+   <span role="status">{voice.notice}</span>
+   {voice.playbackBlocked&&<button type="button" className="text-button" onClick={controller.retryBlocked}>음성 재생</button>}
+  </div>}
   {!editing&&profileRecovery}
   {profileStorageError&&<p role="alert">이 탭의 이전 설정 요청을 읽을 수 없습니다.</p>}
  </>;

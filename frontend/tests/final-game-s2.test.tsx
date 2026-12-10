@@ -296,6 +296,35 @@ it('automatically requests the heroine model once when the narration ends on def
  expect(browserSpeech).not.toHaveBeenCalled();
 });
 
+it('retries a blocked greeting from the same audio without a second synthesis request',async()=>{
+ const api=apiWith();
+ vi.spyOn(api,'createFinal').mockResolvedValue(view());
+ vi.spyOn(api,'voiceStatus').mockResolvedValue({available:true,heroine_available:true});
+ const heroine=vi.spyOn(api,'heroineVoice').mockResolvedValue(new Blob(['fixture'],{type:'audio/wav'}));
+ vi.spyOn(URL,'createObjectURL').mockReturnValue('blob:greeting');
+ vi.spyOn(URL,'revokeObjectURL').mockImplementation(()=>{});
+ vi.spyOn(HTMLMediaElement.prototype,'load').mockImplementation(()=>{});
+ const play=vi.mocked(HTMLMediaElement.prototype.play);
+ let greetingAttempts=0;
+ play.mockImplementation(function(this:HTMLMediaElement){
+  return this.src==='blob:greeting'&&++greetingAttempts===1
+   ? Promise.reject(new DOMException('Autoplay blocked','NotAllowedError')):Promise.resolve();
+ });
+ render(<FinalGamePage api={api}/>);
+ fireEvent.click(screen.getByRole('button',{name:'새 게임'}));
+ fireEvent.change(screen.getByLabelText('이름 (필수)'),{target:{value:'민준'}});
+ fireEvent.click(screen.getByRole('button',{name:'우리의 마지막 학기 시작'}));
+ const narration=await screen.findByRole('region',{name:'내레이션'});
+ fireEvent.ended(narration.querySelector('audio')!);
+ const retry=await screen.findByRole('button',{name:'음성 재생'});
+ expect(screen.queryByRole('status',{name:'첫인사 음성 준비 중'})).toBeNull();
+ const calls=play.mock.calls.length;
+ fireEvent.click(retry);
+ expect(play).toHaveBeenCalledTimes(calls+1);
+ expect(heroine).toHaveBeenCalledOnce();
+ expect(screen.queryByRole('button',{name:'음성 재생'})).toBeNull();
+});
+
 it('keeps saved mute and plays the pending greeting once when voice is enabled from settings',async()=>{
  localStorage.setItem('duolink.final-story.voice-preferences.v1', JSON.stringify({master_volume:0,player_enabled:false,npc_enabled:true}));
  vi.spyOn(BrowserSpeechDriver.prototype,'voices').mockReturnValue([{id:'ko-test',name:'Korean test',lang:'ko-KR',local:true}]);
