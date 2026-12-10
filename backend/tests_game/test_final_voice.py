@@ -143,6 +143,73 @@ def test_local_voice_releases_story_model_memory_between_turn_and_speech(monkeyp
     assert keep_alive == ['15m', 0]
 
 
+def test_remote_player_voice_requires_https_account_and_opt_in(tmp_path, monkeypatch):
+    from app.media_bootstrap import Settings
+
+    origin = 'https://game.example'
+    headers = {'Authorization': 'Bearer player', 'Origin': origin, 'X-Forwarded-For': '192.0.2.1'}
+    other_headers = {**headers, 'Authorization': 'Bearer other'}
+    verifier = FakeVerifier({
+        'Bearer player': grant('player', 'scope_player', frozenset({'media:read'})),
+        'Bearer other': grant('other', 'scope_other', frozenset({'media:read'})),
+    })
+    provider = PlannedProvider()
+    app = create_app(tmp_path/'game.sqlite3', media_settings=Settings(tmp_path/'media.sqlite3'),
+                     session_verifier=verifier, enable_final_api=True, firebase_game_accounts=True,
+                     story_mode='director', provider=provider)
+    monkeypatch.delenv('DUOLINK_REMOTE_PLAYER_VOICE', raising=False)
+    monkeypatch.setenv('DUOLINK_REMOTE_NPC_VOICE', '1')
+    monkeypatch.setattr(final_sessions, 'configured_voice', lambda: SimpleNamespace(adapter='fixture-v1'))
+    calls = []
+
+    def synthesize(_engine, audio, transcript, text):
+        calls.append((audio, transcript, text))
+        return b'fixture-wav'
+
+    monkeypatch.setattr(final_sessions, 'synthesize_voice', synthesize)
+    status = '/api/account/game/voice'
+    preview = status + '/preview'
+    sample = {'reference': 'c2FtcGxl', 'transcript': '내 목소리'}
+    body = {**sample, 'preview': '안녕하세요'}
+    with TestClient(app, base_url=origin, client=('127.0.0.1', 1234)) as client:
+        for principal in ('player', 'other'):
+            app.state.repository.register_scope(RegisterScope(
+                scope_id=f'scope_{principal}', kind='USER', principal_id=principal,
+            ))
+        assert client.get(status, headers=headers).json()['available'] is False
+        assert client.post(preview, headers=headers, json=body).status_code == 403
+        monkeypatch.setenv('DUOLINK_REMOTE_PLAYER_VOICE', '1')
+        assert client.get(status, headers=headers).json()['player_model'] == 'v1'
+        assert client.post(preview, json=body).status_code == 401
+        assert client.post(preview, headers={**headers, 'Origin': 'https://other.example'}, json=body).status_code == 403
+        assert client.get('http://game.example' + status, headers=headers).json()['available'] is False
+        assert client.post('http://game.example' + preview, headers={**headers, 'Origin': 'http://game.example'},
+                           json=body).status_code == 403
+        response = client.post(preview, headers=headers, json=body)
+        assert response.status_code == 200 and response.content == b'fixture-wav'
+        assert response.headers['Cache-Control'] == 'private, no-store'
+
+        created = client.post('/api/sessions', headers=headers,
+                              json={'world_id':'duolink_final', 'profile':{'name':'테스트'}})
+        assert created.status_code == 201
+        session = '/api/sessions/' + created.json()['state']['session_id']
+        line = '함께 이야기하고 싶어요.'
+        provider.set(line, proposal())
+        turn = client.post(session + '/turns', headers=headers, json={
+            'request_id':'remote_player_voice', 'expected_state_version':0, 'message':line,
+        })
+        assert turn.status_code == 200
+        player = next(message for message in turn.json()['messages'] if message['speaker'] == 'PLAYER')
+        context = client.get(session + '/final', headers=headers).json()['scene_mapping']['context_id']
+        voice = session + '/final/voice'
+        chat = {**sample, 'context_id':context, 'message_id':f'bmsg_{player["message_id"]}'}
+        assert client.get(voice, headers=headers).json()['player_model'] == 'v1'
+        assert client.post(voice, headers=other_headers, json=chat).status_code == 404
+        assert client.post(voice, headers=headers, json={**chat, 'context_id':'old'}).status_code == 409
+        assert client.post(voice, headers=headers, json=chat).content == b'fixture-wav'
+        assert calls == [(b'sample', '내 목소리', '안녕하세요'), (b'sample', '내 목소리', line)]
+
+
 def test_local_voice_preview_and_confirmed_chat_are_separate(tmp_path, monkeypatch):
     calls = []
     heroine_calls = []

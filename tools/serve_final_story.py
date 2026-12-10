@@ -15,6 +15,7 @@ p.add_argument('--local-voice', action='store_true', help='Enable explicitly con
 p.add_argument('--voice-pack', type=Path, help='Read a locally approved authored voice pack')
 p.add_argument('--shared-story-voice', action='store_true', help='Read the published Firestore voice catalog')
 p.add_argument('--remote-npc-voice', action='store_true', help='Permit authenticated remote requests for confirmed NPC lines')
+p.add_argument('--remote-player-voice', action='store_true', help='Permit authenticated HTTPS player voice synthesis')
 p.add_argument('--mock-story', action='store_true', help='Explicit limited UI preview without model inference')
 p.add_argument('--ollama-model', default='qwen3.5:9b', help='Use an existing installed local model')
 p.add_argument('--openai-key-file', type=Path, help='Read a private server-side key file')
@@ -32,6 +33,8 @@ if a.shared_story_voice and not a.firebase_game:
     p.error('--shared-story-voice requires --firebase-game')
 if a.remote_npc_voice and not (a.firebase_game and a.local_voice):
     p.error('--remote-npc-voice requires --firebase-game and --local-voice')
+if a.remote_player_voice and not (a.firebase_game and a.local_voice):
+    p.error('--remote-player-voice requires --firebase-game and --local-voice')
 env_provider = os.getenv('DUOLINK_STORY_PROVIDER')
 if env_provider is not None and env_provider not in ('ollama', 'openai'):
     p.error('DUOLINK_STORY_PROVIDER must be ollama or openai')
@@ -125,6 +128,8 @@ if a.shared_story_voice:
     opt_in['DUOLINK_SHARED_STORY_VOICE'] = '1'
 if a.remote_npc_voice:
     opt_in['DUOLINK_REMOTE_NPC_VOICE'] = '1'
+if a.remote_player_voice:
+    opt_in['DUOLINK_REMOTE_PLAYER_VOICE'] = '1'
 if a.local_voice:
     opt_in['DUOLINK_FIRST_GREETING_CAPTURE'] = str(root / 'voice' / 'first-greeting-captures')
     local_install = Path('C:/AI/Qwen3-TTS')

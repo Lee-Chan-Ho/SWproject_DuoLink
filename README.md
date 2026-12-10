@@ -157,6 +157,8 @@ $env:DUOLINK_FINAL_HEROINE_PROFILE = '<기존 V2 model.json>'
 
 이미 사용 중인 Windows A 시연 환경에서 이어서 플레이할 때는 같은 저장소의 무시된 `.local/firebase-final-demo` 경로를 지정할 수 있습니다. 이 경로에서는 기존 설치 위치를 먼저 확인하며, 다른 실행 환경에서는 음성 자산 경로를 명시합니다. 새 runtime에서 기존 첫인사를 쓰려면 `--voice-pack '<기존 runtime>\voice\approved-heroine'`를 붙입니다. 이 폴더에 `approved_voice.json`과 승인된 WAV가 있어야 합니다. 게시된 Firestore 사전 음원은 `--shared-story-voice`로 연결합니다. 외부 사용자의 새 NPC 대사 실시간 합성은 `--remote-npc-voice`를 별도로 설정합니다.
 
+Cloudflare Tunnel의 HTTPS 주소에서 플레이어 V1 미리듣기와 채팅 음성을 사용하려면 `--firebase-game --local-voice`를 사용하는 백엔드 명령에 `--remote-player-voice`를 추가합니다. 브라우저에서 Firebase 계정으로 로그인한 뒤 그 주소에서 녹음을 등록하고 채팅에 적용합니다. 로컬 주소의 녹음은 터널 주소로 동기화되지 않습니다.
+
 한서윤 대사는 원문과 일치하는 승인 음원을 먼저 사용합니다. 일치하는 음원이 없으면 V2로 합성하고, 실시간 합성을 사용할 수 없는 경우 기본 한국어 음성으로 재생하며 화면에 표시합니다.
 
 별도 PowerShell을 저장소 루트에서 열고, 같은 새 runtime 안에 Frontend와 상대 경로가 참조하는 contracts를 복사합니다. 기존 의존성은 junction으로 참조하고 cache/build는 runtime으로 지정합니다. 아래 경로의 web 복사본은 새 경로여야 하며 기존 사용자 복사본을 덮어쓰지 않습니다.

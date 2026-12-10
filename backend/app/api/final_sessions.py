@@ -147,23 +147,30 @@ def live_heroine_allowed(request: Request) -> bool:
     return local_voice_request(request) or os.getenv('DUOLINK_REMOTE_NPC_VOICE') == '1'
 
 
+def player_voice_allowed(request: Request, access) -> bool:
+    return local_voice_request(request) or (
+        isinstance(access, AccountGameAccess)
+        and request.url.scheme == 'https'
+        and os.getenv('DUOLINK_REMOTE_PLAYER_VOICE') == '1'
+    )
+
+
 @router.get('/{session_id}/final/voice')
 def final_voice_status(session_id: str, request: Request, store: Store, token: Token):
     if not isinstance(store.get_state(session_id, token), FinalGameState):
         raise SessionNotFound(session_id)
-    return voice_status(request)
+    return voice_status(request, token)
 
 
 @account_voice_router.get('/voice')
 def account_voice_status(request: Request, response: Response, owner: Owner):
     require_media_scope(request, owner)
     response.headers['Cache-Control'] = 'private, no-store'
-    return voice_status(request)
+    return voice_status(request, owner)
 
 
-def voice_status(request: Request):
-    local = local_voice_request(request)
-    engine = configured_voice() if local else None
+def voice_status(request: Request, access):
+    engine = configured_voice() if player_voice_allowed(request, access) else None
     result = {'available': engine is not None}
     if engine is not None and engine.adapter is not None:
         result['player_model'] = 'v1'
@@ -174,10 +181,9 @@ def voice_status(request: Request):
     return result
 
 
-def require_local_voice(request: Request):
-    if not local_voice_request(request):
-        raise voice_error(403, '같은 로컬 게임 화면에서만 음성 복제를 사용할 수 있어요.')
-    require_voice_origin(request)
+def require_player_voice(request: Request, access):
+    if not player_voice_allowed(request, access):
+        raise voice_error(403, '이 접속 주소에서는 플레이어 음성 복제를 사용할 수 없어요.')
 
 
 def require_voice_origin(request: Request):
@@ -219,7 +225,8 @@ async def player_voice_response(body: VoiceSampleRequest, line: str):
 
 @account_voice_router.post('/voice/preview')
 async def account_voice_preview(request: Request, owner: Owner):
-    require_local_voice(request)
+    require_player_voice(request, owner)
+    require_voice_origin(request)
     scope_stamp = require_media_scope(request, owner)
     data = await read_voice_body(request)
     try:
@@ -291,7 +298,7 @@ async def final_voice(session_id: str, request: Request, store: Store, token: To
         require_current_voice(store, scenarios, session_id, token, request, scope_stamp,
                               scene, state.scene.character_id, body.message_id, 'CHARACTER', line)
         return response
-    require_local_voice(request)
+    require_player_voice(request, token)
     if body.preview is not None and body.preview.strip() and body.message_id is None and body.context_id is None:
         line = body.preview.strip()
     elif body.preview is None and body.message_id and body.context_id == scene['context_id']:

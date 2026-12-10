@@ -181,6 +181,8 @@ CPU 후보의 실제 GPT 연결과 최대2개선 주기를 완료했지만 최�
 
 청취를 통과한 고정 대사는 `tools/publish_story_voice.py stage`에서 원문과 WAV 무결성을 확인해 승인 묶음으로 만든다. 시연 서버에서 `--voice-pack`으로 일치·불일치 재생을 확인한 뒤 같은 묶음을 `publish`로 Firebase에 게시한다. 게임 서버는 `--shared-story-voice`로 공유 음원을 조회한다. 원격에서 새 대사의 서버 합성까지 사용할 때는 GPU를 갖춘 서버에서 `--remote-npc-voice`, `--local-voice`, `--firebase-game`을 지정한다.
 
+외부 HTTPS 주소에서 플레이어 참조 녹음의 미리듣기와 확정 대사 합성을 제공할 때는 `--remote-player-voice`를 추가한다. 참조 녹음은 브라우저에 저장하고, 서버는 합성 요청에서 받은 임시 참조 파일을 처리 후 삭제한다.
+
 실제 완료 상태는 [PROJECT_STATUS](PROJECT_STATUS.md), 주요 결정과 실패는 [DEVELOPMENT_HISTORY](DEVELOPMENT_HISTORY.md)를 기준으로 한다. 기존 S1~S6 계획을 S1·S2·S3의 3단계로 통합한 방침을 유지한다. 아래 후속 단계는 자동 착수 승인이 아니다.
 
 | 단계 / 우선순위 | 목적·주요 내용 | 선행 조건·완료 기준 | GPU | 담당·남은 문제 |
