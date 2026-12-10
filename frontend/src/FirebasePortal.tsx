@@ -31,6 +31,7 @@ export function FirebasePortal({ finalStory = false }: { finalStory?: boolean })
   const [session, setSession] = useState<FirebaseSession | null>(null), [user, setUser] = useState<User | null>(null);
   const [path, setPath] = useState(window.location.pathname), [notice, setNotice] = useState(''), [loading, setLoading] = useState(true);
   const [voiceTarget, setVoiceTarget] = useState<HTMLElement | null>(null);
+  const [homeRequest, setHomeRequest] = useState(0);
   const sequence = useRef(0), reviewApi = useRef(new FirebaseReviewApi());
   const activeUid = useRef<string | null>(null);
   const signingIn = useRef(false);
@@ -88,10 +89,11 @@ export function FirebasePortal({ finalStory = false }: { finalStory?: boolean })
   const voicePage = finalStory && path === '/account/voice';
   const showGame = finalStory && path === '/game';
   return <div><PortalNavigation key={account.id + path} account={account} path={path} mode="firebase" onNavigate={navigate} onLogout={() => void logout()}
+    onHome={finalStory ? () => { setHomeRequest(request => request + 1); if (!showGame) navigate('/game'); } : undefined}
     accountMenu={finalStory} voiceTargetRef={showGame ? setVoiceTarget : undefined} />
     {!finalStory && <p className="portal-alert">게임 미리보기 · 이 화면에서 진행한 이야기는 이 브라우저에 저장됩니다.</p>}
     {finalStory && <div hidden={!showGame && !voicePage}><GameErrorBoundary key={account.id}>
-      <FirebaseFinalGame account={account} voiceTarget={showGame ? voiceTarget : null}
+      <FirebaseFinalGame account={account} voiceTarget={showGame ? voiceTarget : null} homeRequest={homeRequest}
         screen={showGame ? 'game' : voicePage ? 'voice' : 'hidden'} />
     </GameErrorBoundary></div>}
     {redirectAssets || showGame || voicePage ? null
