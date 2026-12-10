@@ -99,7 +99,7 @@ $env:DUOLINK_STORY_ARTWORK_KEY = $env:GOOGLE_APPLICATION_CREDENTIALS
 
 새 runtime에서 기존 첫인사를 쓰려면 `--voice-pack '<기존 runtime>\voice\approved-heroine'`를 붙입니다. 이 폴더에는 `approved_voice.json`과 승인된 WAV가 있어야 합니다. 같은 runtime을 쓰면 `voice/approved-heroine`의 승인 음원을 자동으로 찾습니다. 게시된 Firestore 음원은 `--shared-story-voice`로 연결합니다.
 
-한서윤 대사는 원문과 일치하는 승인 음원을 먼저 사용합니다. 일치하는 음원이 없으면 V2로 합성하고, 실시간 합성을 사용할 수 없는 경우 기본 한국어 음성으로 재생하며 화면에 표시합니다. 음성 설정은 V2 실시간 연결과 저장 음원만 연결된 상태를 구분합니다.
+한서윤 대사는 원문과 일치하는 승인 음원을 먼저 사용합니다. 일치하는 음원이 없으면 V2로 합성하고, 실시간 합성을 사용할 수 없는 경우 기본 한국어 음성으로 재생하며 화면에 표시합니다.
 
 프런트엔드 창에서는 다음을 실행합니다.
 
