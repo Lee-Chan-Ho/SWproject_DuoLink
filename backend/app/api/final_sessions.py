@@ -77,8 +77,10 @@ def voice_status(request: Request):
     result = {'available': engine is not None}
     if engine is not None and engine.adapter is not None:
         result['player_model'] = 'v1'
-    if (live_heroine_allowed(request) and configured_heroine() is not None) or shared_voice(lambda source: source.has_clips()):
-        result['heroine_available'] = True
+    if live_heroine_allowed(request) and configured_heroine() is not None:
+        result.update(heroine_available=True, heroine_mode='v2')
+    elif shared_voice(lambda source: source.has_clips()):
+        result.update(heroine_available=True, heroine_mode='saved')
     return result
 
 
@@ -152,7 +154,8 @@ async def heroine_voice_response(line: str, request: Request, *, first_greeting:
         raise HTTPException(404, detail={'code': 'FINAL_VOICE_CLIP_MISSING', 'message': '이 문장의 사전 녹음이 없어요.'})
     heroine = configured_heroine()
     if heroine is None:
-        raise voice_error(503, '한서윤 음성을 사용할 수 없어요.')
+        raise HTTPException(503, detail={'code': 'FINAL_VOICE_V2_UNAVAILABLE', 'message': '한서윤 음성을 사용할 수 없어요.'},
+                            headers={'Cache-Control': 'private, no-store'})
     wav = await run_in_threadpool(synthesize_heroine, heroine, line)
     capture_directory = os.getenv('DUOLINK_FIRST_GREETING_CAPTURE')
     if (first_greeting and capture_directory and local_voice_request(request)

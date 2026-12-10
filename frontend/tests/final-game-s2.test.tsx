@@ -15,7 +15,7 @@ function view(version=0,ending:'NORMAL'|'BAD'|'HAPPY'|null=null):FinalView {
  return {state:{session_id:'final_session',world_id:'duolink_final',scenario_version:1,scenario_digest:'a'.repeat(64),state_version:version,scene:{location_id:'loc_classroom',character_id:'character_01',emotion:'neutral',revision:0},story:{active_event_id:ending?null:'event_01_first_meeting',event_status:{event_01_first_meeting:ending?'COMPLETED':'ACTIVE'},event_results:{},ending_id:ending},relationships:{character_01:{affection:50,trust:50,status:'NEW'}},pending_actions:[]},page:{messages:[],next_before_id:null},final:finalSnapshotSchema.parse({session_id:'final_session',state_version:version,scenario_version:1,scenario_digest:'a'.repeat(64),profile,chapter:1,chapter_title:'우연한 첫 만남',location_name:'강의실',character_name:'한서윤',situation:'대학교 마지막 학기 교양 수업입니다.',opening_reply:'안녕하세요. 이번 교양 수업 3조 맞으세요?',day:0,ever_dated:false,known_profile:{},confirmed_facts:{},event_results:{},reward_receipts:[],future_records:[],relationship_attempts:[],promises:{},story_context:{},scene_mapping:{character_id:'character_01',appearance_id:'seoyoon_base_v1',outfit_id:'outfit_casual',emotion:'neutral',pose_id:null,location_id:'loc_classroom',time_of_day:'afternoon',event_id:'event_01_first_meeting',ending_id:ending,generation_allowed:false,cg_id:null,remote:false,asset_status:'UNAPPROVED_MAPPING_ONLY',context_id:'a'.repeat(64),state_version:version,scene_revision:0}})};
 }
 function apiWith(v=view()) {
- const api=new FinalBackendApi(vi.fn(),sessionStorage);vi.spyOn(api,'pendingRequest').mockReturnValue(null);vi.spyOn(api,'savedSessionId').mockReturnValue('final_session');vi.spyOn(api,'selectSession').mockImplementation(()=>{});vi.spyOn(api,'finalView').mockResolvedValue(v);return api;
+ const api=new FinalBackendApi(vi.fn(),sessionStorage);vi.spyOn(api,'pendingRequest').mockReturnValue(null);vi.spyOn(api,'savedSessionId').mockReturnValue('final_session');vi.spyOn(api,'selectSession').mockImplementation(()=>{});vi.spyOn(api,'finalView').mockResolvedValue(v);vi.spyOn(api,'voiceStatus').mockResolvedValue({available:false});return api;
 }
 beforeEach(()=>{
  vi.spyOn(HTMLMediaElement.prototype,'play').mockResolvedValue(undefined);
@@ -28,7 +28,7 @@ it('refreshes the separate player and NPC model labels without changing the togg
  let finishPlayer!: (status:FinalVoiceStatus)=>void;
  const check=vi.spyOn(api,'voiceStatus').mockResolvedValueOnce({available:false})
   .mockImplementationOnce(()=>new Promise(resolve=>{finishPlayer=resolve;}))
-  .mockResolvedValueOnce({available:false,heroine_available:true});
+  .mockResolvedValueOnce({available:false,heroine_available:true,heroine_mode:'v2'});
  vi.spyOn(BrowserSpeechDriver.prototype,'voices').mockReturnValue([{id:'ko',name:'Microsoft Heami',lang:'ko-KR',local:true}]);
  vi.spyOn(localVoiceProfiles,'load').mockImplementation(async owner=>owner.endsWith(':greeting') ? {
   blob:new Blob(['sample']),duration:6,createdAt:123,consentVersion:'local-voice-v1',useRequested:true,
@@ -270,7 +270,7 @@ it('speaks the newly committed NPC reply without replaying existing messages or 
  expect(speak).toHaveBeenCalledTimes(1);
 });
 
-it('automatically requests the heroine model once when the narration ends on default settings',async()=>{
+it('plays the opening once and requests V2 audio for the next confirmed NPC reply',async()=>{
  vi.spyOn(BrowserSpeechDriver.prototype,'voices').mockReturnValue([]);
  const browserSpeech=vi.spyOn(BrowserSpeechDriver.prototype,'speak');
  vi.spyOn(URL,'createObjectURL').mockReturnValue('blob:greeting');
@@ -278,8 +278,17 @@ it('automatically requests the heroine model once when the narration ends on def
  vi.spyOn(HTMLMediaElement.prototype,'load').mockImplementation(()=>{});
  const api=apiWith();
  vi.spyOn(api,'createFinal').mockResolvedValue(view());
- vi.spyOn(api,'voiceStatus').mockResolvedValue({available:true,heroine_available:true});
+ vi.spyOn(api,'voiceStatus').mockResolvedValue({available:true,heroine_available:true,heroine_mode:'v2'});
  const heroine=vi.spyOn(api,'heroineVoice').mockResolvedValue(new Blob(['fixture'],{type:'audio/wav'}));
+ vi.spyOn(api,'sendTurn').mockImplementation(async(_id,request)=>{
+  const next=view(1);
+  next.page.messages=[
+   {message_id:1,turn_id:request.request_id,created_at:'now',speaker:'PLAYER',character_id:null,content:request.message},
+   {message_id:2,turn_id:request.request_id,created_at:'now',speaker:'CHARACTER',character_id:'character_01',content:'새 대사예요.'},
+  ];
+  vi.mocked(api.finalView).mockResolvedValue(next);
+  return {status:'SUCCEEDED',request_id:request.request_id,result:backendSnapshot(next.state,next.page.messages)};
+ });
  render(<FinalGamePage api={api}/>);
  fireEvent.click(screen.getByRole('button',{name:'새 게임'}));
  fireEvent.change(screen.getByLabelText('이름 (필수)'),{target:{value:'민준'}});
@@ -293,7 +302,21 @@ it('automatically requests the heroine model once when the narration ends on def
  const audio = vi.mocked(HTMLMediaElement.prototype.play).mock.contexts.find(element=>(element as HTMLMediaElement).src==='blob:greeting') as HTMLAudioElement;
  fireEvent.playing(audio);
  expect(screen.queryByRole('status',{name:'첫인사 음성 준비 중'})).toBeNull();
+ fireEvent.ended(audio);
+ fireEvent.change(screen.getByLabelText('대화 입력'),{target:{value:'안녕하세요'}});
+ fireEvent.click(screen.getByRole('button',{name:'대사 보내기'}));
+ await screen.findByText('새 대사예요.');
+ await waitFor(()=>expect(heroine).toHaveBeenCalledTimes(2));
+ expect(heroine).toHaveBeenNthCalledWith(2,{messageId:'bmsg_2',speaker:'CHARACTER',sessionId:'final_session',contextId:'a'.repeat(64)},expect.any(AbortSignal));
  expect(browserSpeech).not.toHaveBeenCalled();
+});
+
+it('labels a saved voice pack without claiming the V2 synthesizer is connected',async()=>{
+ const api=apiWith();
+ vi.mocked(api.voiceStatus).mockResolvedValue({available:false,heroine_available:true,heroine_mode:'saved'});
+ render(<FinalGamePage api={api} accountSave screen="voice"/>);
+ expect(await screen.findByText(/한서윤 저장 음원/)).toBeTruthy();
+ expect(screen.queryByText(/Qwen3-TTS V2/)).toBeNull();
 });
 
 it('retries a blocked greeting from the same audio without a second synthesis request',async()=>{

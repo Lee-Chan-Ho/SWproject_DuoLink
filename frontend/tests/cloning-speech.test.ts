@@ -85,12 +85,14 @@ describe('cloning in the existing single TTS queue', () => {
     expect(run.synthesizeHeroinePreview).toHaveBeenCalledOnce();
     run.controller.stop();
   });
-  it('keeps the browser voice available for a line that has no shared recording on a remote server', async () => {
+  it('announces the browser voice fallback when the server confirms V2 cannot synthesize the line', async () => {
     const run = setup(); run.driver.configure(profile, true, true);
-    run.synthesizeHeroine.mockRejectedValueOnce(Object.assign(new Error('No clip'), {name:'HeroineVoiceClipMissing'}));
+    const message = '한서윤 V2 실시간 합성을 사용할 수 없어 기본 한국어 음성으로 재생해요.';
+    run.synthesizeHeroine.mockRejectedValueOnce(Object.assign(new Error(message), {name:'HeroineVoiceUnavailable'}));
     run.controller.consume('session|context', [messages[1]]);
     await flush();
     expect(run.browser.calls.map(call => call.text)).toEqual(['NPC 대사']);
+    expect(run.controller.getSnapshot().notice).toBe(message);
     run.controller.stop();
   });
   it('routes heroine audio after player synthesis through the single queue', async () => {

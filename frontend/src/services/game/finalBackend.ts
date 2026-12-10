@@ -15,7 +15,8 @@ export type ArtworkSlot = typeof artworkSlots[number];
 const artworkSchema = z.strictObject({
  slots: z.partialRecord(z.enum(artworkSlots), z.string()), pending: z.boolean().optional(),
 });
-const voiceStatusSchema = z.object({ available: z.boolean(), player_model: z.literal('v1').optional(), heroine_available: z.boolean().optional() });
+const voiceStatusSchema = z.object({ available: z.boolean(), player_model: z.literal('v1').optional(),
+ heroine_available: z.boolean().optional(), heroine_mode: z.enum(['v2','saved']).optional() });
 export type FinalVoiceStatus = z.infer<typeof voiceStatusSchema>;
 
 export class FinalBackendApi extends BackendGameApi {
@@ -40,7 +41,8 @@ export class FinalBackendApi extends BackendGameApi {
   const response = id ? await this.voiceRequest(id, {signal}) : await this.fetcher.call(globalThis, '/api/account/game/voice', {
    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), redirect: 'error', credentials: 'omit', cache: 'no-store',
   });
-  return response.ok ? this.parse(voiceStatusSchema, await response.json()) : { available: false };
+  if (!response.ok) throw new Error('음성 모델 연결을 확인하지 못했어요.');
+  return this.parse(voiceStatusSchema, await response.json());
  }
 
  async heroineVoice(context: SpeechContext, signal: AbortSignal) {
@@ -86,8 +88,9 @@ export class FinalBackendApi extends BackendGameApi {
   if (!response.ok || response.headers.get('Content-Type') !== 'audio/wav') {
    const detail = await response.json().catch(() => null);
    if (heroine) {
-    if (response.status === 404 && detail?.detail?.code === 'FINAL_VOICE_CLIP_MISSING') {
-     throw Object.assign(new Error('No shared clip for this dialogue'), {name: 'HeroineVoiceClipMissing'});
+    if ((response.status === 404 && detail?.detail?.code === 'FINAL_VOICE_CLIP_MISSING')
+      || (response.status === 503 && detail?.detail?.code === 'FINAL_VOICE_V2_UNAVAILABLE')) {
+     throw Object.assign(new Error('한서윤 V2 실시간 합성을 사용할 수 없어 기본 한국어 음성으로 재생해요.'), {name:'HeroineVoiceUnavailable'});
     }
     const message = detail?.detail?.code === 'FINAL_VOICE' && typeof detail.detail.message === 'string' ? detail.detail.message
      : response.status === 401 ? '로그인 상태를 확인한 뒤 한서윤 V2 음성을 다시 재생해 주세요.'
