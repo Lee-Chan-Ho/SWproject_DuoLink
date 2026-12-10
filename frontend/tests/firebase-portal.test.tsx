@@ -65,6 +65,13 @@ it('opens the final story after Firebase login and checks owned saves through a 
   expect(screen.queryByRole('dialog', {name:'내 목소리 녹음하기'})).toBeNull();
   fireEvent.click(screen.getByRole('link', {name:'DUOLINK 홈'}));
   expect(await screen.findByRole('button', {name:'내 이야기 이어하기'})).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name:'새 게임'}));
+  expect(screen.getByRole('heading', {name:'플레이어 설정'})).toBeTruthy();
+  fireEvent.click(screen.getByRole('link', {name:'DUOLINK 홈'}));
+  expect(await screen.findByRole('button', {name:'내 이야기 이어하기'})).toBeTruthy();
+  expect(screen.queryByRole('heading', {name:'플레이어 설정'})).toBeNull();
+  expect(location.pathname).toBe('/game');
+  expect(firebaseLogout).not.toHaveBeenCalled();
   expect(fetcher.mock.calls.filter(([url]) => url === '/api/account/game/latest')).toHaveLength(1);
 });
 

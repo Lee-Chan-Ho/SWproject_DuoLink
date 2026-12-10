@@ -220,6 +220,19 @@ it('draft survives page remount independently of committed state',async()=>{
  const api=apiWith();const component=render(<FinalGamePage api={api}/>);fireEvent.click(screen.getByRole('button',{name:'이 탭의 이야기 이어하기'}));await screen.findByRole('heading',{name:'강의실'});fireEvent.change(screen.getByLabelText('대화 입력'),{target:{value:'입력 중인 이야기'}});component.unmount();render(<FinalGamePage api={api}/>);fireEvent.click(screen.getByRole('button',{name:'이 탭의 이야기 이어하기'}));await screen.findByRole('heading',{name:'강의실'});expect((screen.getByLabelText('대화 입력') as HTMLTextAreaElement).value).toBe('입력 중인 이야기');
 });
 
+it('returns a signed-in player to the start screen on a home request and keeps their save and draft',async()=>{
+ const api=apiWith();
+ const ui=render(<FinalGamePage api={api} accountSave homeRequest={0}/>);
+ fireEvent.click(screen.getByRole('button',{name:'내 이야기 이어하기'}));
+ const input=await screen.findByLabelText('대화 입력');
+ fireEvent.change(input,{target:{value:'작성 중인 대사'}});
+ ui.rerender(<FinalGamePage api={api} accountSave homeRequest={1}/>);
+ const resume=await screen.findByRole('button',{name:'내 이야기 이어하기'});
+ expect(screen.queryByLabelText('대화 입력')).toBeNull();
+ fireEvent.click(resume);
+ expect((await screen.findByLabelText<HTMLTextAreaElement>('대화 입력')).value).toBe('작성 중인 대사');
+});
+
 it('speaks the newly committed NPC reply without replaying existing messages or reading the muted player',async()=>{
  localStorage.setItem('duolink.voice-preferences.v1',JSON.stringify({master_enabled:true,player_enabled:true,npc_enabled:true}));
  const voice = {id:'ko-test',name:'Korean test',lang:'ko-KR',local:true};

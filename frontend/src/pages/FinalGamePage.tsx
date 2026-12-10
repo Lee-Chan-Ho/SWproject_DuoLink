@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
+import {useEffect,useEffectEvent,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {FinalBackendApi,type FinalView,type FinalVoiceSample,type FinalVoiceStatus} from '../services/game/finalBackend';
 import {playerProfileSchema,type PlayerProfile} from '../types/finalGame';
@@ -140,7 +140,7 @@ function ProfileForm({value,busy,blocked=false,recovery,compact=false,photo,voic
   </div>
  </form>;
 }
-export function FinalGamePage({api:newApi,storage,accountSave=false,accountVoiceScope,voiceTarget,screen='game'}:{api?:FinalBackendApi;storage?:Storage;accountSave?:boolean;accountVoiceScope?:string;voiceTarget?:HTMLElement|null;screen?:'game'|'voice'|'hidden'}) {
+export function FinalGamePage({api:newApi,storage,accountSave=false,accountVoiceScope,voiceTarget,homeRequest=0,screen='game'}:{api?:FinalBackendApi;storage?:Storage;accountSave?:boolean;accountVoiceScope?:string;voiceTarget?:HTMLElement|null;homeRequest?:number;screen?:'game'|'voice'|'hidden'}) {
  const [api]=useState(()=>newApi??new FinalBackendApi(undefined,storage)),[view,setView]=useState<FinalView|null>(null),[draft,setDraft]=useState(()=>{try{return (storage??sessionStorage).getItem('duolink.final.draft')??'';}catch{return '';}}),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[editing,setEditing]=useState(false),[log,setLog]=useState(false);
  const [recoveryNeeded,setRecoveryNeeded]=useState(false);
  const [starting,setStarting]=useState(false);
@@ -257,6 +257,13 @@ export function FinalGamePage({api:newApi,storage,accountSave=false,accountVoice
   setSpeech({context:next.state.session_id+'|'+next.final.scene_mapping.context_id,messages:spoken,opening});
  }
  function leave(){controller.stop();setSpeech({context:'',messages:[]});setView(null);setNarrating(false);setEditing(false);setLog(false);setOpenMenu(null);setNotice('');setRecoveryNeeded(false);setStarting(false);setDraftPhoto(null);setRecordingOpen(false);}
+ const handledHomeRequest=useRef(homeRequest);
+ const returnHome=useEffectEvent(leave);
+ useEffect(()=>{
+  if(busy||screen!=='game'||handledHomeRequest.current===homeRequest)return;
+  handledHomeRequest.current=homeRequest;
+  returnHome();
+ },[busy,screen,homeRequest]);
  async function start(profile:PlayerProfile){
   const next=await api.createFinal(profile);
   if(draftPhoto){
