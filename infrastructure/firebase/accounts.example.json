@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "state": "TEMPLATE_NOT_APPLIED",
+  "password_storage": "FIREBASE_AUTHENTICATION_ONLY",
+  "accounts": [
+    { "preview_account_id": "demo_player", "firebase_uid": null, "role": "USER", "status": "PROVISIONING", "owner_scope_id": null },
+    { "preview_account_id": "demo_admin", "firebase_uid": null, "role": "ADMIN", "status": "PROVISIONING", "owner_scope_id": null },
+    { "preview_account_id": "demo_reviewer", "firebase_uid": null, "role": "REVIEWER", "status": "PROVISIONING", "owner_scope_id": null }
+  ]
+}

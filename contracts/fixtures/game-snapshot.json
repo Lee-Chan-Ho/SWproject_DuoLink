@@ -1,0 +1,82 @@
+{
+  "request_id": "req_fixture",
+  "turn_id": "turn_fixture",
+  "context_id": "ctx_fixture",
+  "session_id": "session_fixture",
+  "state_version": 0,
+  "messages": [
+    {
+      "message_id": "message_fixture",
+      "speaker": "CHARACTER",
+      "character_id": "character_main",
+      "content": "연결 검증을 위한 테스트 대사입니다.",
+      "sequence": 0
+    }
+  ],
+  "scene": {
+    "session_id": "session_fixture",
+    "state_version": 0,
+    "scene_id": "campus",
+    "scene_revision": 1,
+    "location_id": "campus_courtyard",
+    "time_of_day": "afternoon",
+    "characters": [
+      {
+        "character_id": "character_main",
+        "appearance_id": "appearance_fixture",
+        "emotion": "calm",
+        "outfit_id": "outfit_fixture",
+        "pose": "standing"
+      }
+    ],
+    "event_id": null,
+    "ending_id": null,
+    "generation_allowed": false
+  },
+  "composition": {
+    "session_id": "session_fixture",
+    "state_version": 0,
+    "scene_id": "campus",
+    "scene_revision": 1,
+    "schema_version": "1.1",
+    "context_id": "ctx_fixture",
+    "composition_id": "cmp_fixture",
+    "composition_revision": 1,
+    "render_mode": "LAYERED",
+    "logical_size": {
+      "width": 1920,
+      "height": 1080
+    },
+    "elements": [
+      {
+        "element_id": "background",
+        "asset_id": "fixture_background",
+        "layer": "BACKGROUND",
+        "anchor": "center",
+        "x": 0.5,
+        "y": 0.5,
+        "scale": 1.0,
+        "reference_height": 1080.0,
+        "z_index": 0,
+        "visible": true,
+        "intent_hash": "89b91df19d9d75d4cf36d9033d0789e7ecae0c233160c3be0d56e81027ab965a"
+      },
+      {
+        "element_id": "character_main",
+        "asset_id": "fixture_character_main",
+        "layer": "CHARACTER",
+        "anchor": "bottom_center",
+        "x": 0.5,
+        "y": 1.0,
+        "scale": 1.0,
+        "reference_height": 900.0,
+        "z_index": 200,
+        "visible": true,
+        "intent_hash": "1ac3fe91d654d502145736cf30482dd5873a1b9dd0954d1b726efe1ed0d1bc1d"
+      }
+    ],
+    "full_cg_asset_id": null,
+    "pending_job_ids": [],
+    "fallback_used": true
+  }
+}

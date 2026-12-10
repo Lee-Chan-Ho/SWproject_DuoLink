@@ -1,0 +1,26 @@
+[project]
+name = "duolink-media-a"
+version = "0.1.0"
+requires-python = ">=3.13,<3.15"
+dependencies = [
+  "fastapi==0.165.0",
+  "pydantic==2.14.4",
+  "uvicorn==0.54.0",
+  "httpx==0.28.1",
+  "pillow==13.0.0",
+  "boto3==1.44.12",
+  "firebase-admin==7.8.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "httpx2==2.16.2",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests_game", "tests_media", "tests_integration", "tests_product"]
+pythonpath = [".", "tests_support"]
+
+[tool.uv]
+package = false

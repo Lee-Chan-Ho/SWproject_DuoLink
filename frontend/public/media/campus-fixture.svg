@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<!-- Original code-native development fixture. Not a photorealistic/final game asset. -->
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#36404a"/><stop offset="1" stop-color="#c3b4a8"/></linearGradient><linearGradient id="ground" x2="0" y2="1"><stop stop-color="#79716b"/><stop offset="1" stop-color="#28282d"/></linearGradient><linearGradient id="wall"><stop stop-color="#252b31"/><stop offset="1" stop-color="#766e68"/></linearGradient><pattern id="windows" width="112" height="130" patternUnits="userSpaceOnUse"><rect x="20" y="15" width="52" height="82" fill="#343d44"/><path d="M46 15v82M20 58h52" stroke="#b2a391" stroke-width="3"/></pattern></defs>
+<path fill="url(#sky)" d="M0 0h1920v1080H0z"/><circle cx="1340" cy="260" r="100" fill="#e1cec0" opacity=".45"/>
+<path d="M0 140 640 270v420L0 850Z" fill="url(#wall)"/><path d="M1280 270 1920 120v740l-640-170Z" fill="#4a4d4d"/>
+<path d="M640 385h640v320H640z" fill="#8c8378"/><path d="M640 405h640v260H640z" fill="url(#windows)"/>
+<path d="M0 280 600 375v300L0 800Z" fill="url(#windows)"/><path d="m1320 380 600-115v540l-600-130Z" fill="url(#windows)"/>
+<path d="M0 830 640 680h640l640 170v230H0Z" fill="url(#ground)"/><path d="m850 680-290 400h820l-320-400Z" fill="#b6a698" opacity=".32"/>
+<path d="M0 1010 840 700m1080 310L1080 700M670 850h550M590 970h710" stroke="#c5b4a2" opacity=".2" stroke-width="3"/>
+<path d="M175 500v390m1550-420v440" stroke="#423e3b" stroke-width="30"/>
+<g fill="#3b4942"><ellipse cx="175" cy="460" rx="180" ry="165"/><ellipse cx="1725" cy="430" rx="190" ry="175"/></g>
+<path d="M430 765h240v30H430zm810 0h240v30h-240z" fill="#665052"/><path d="M450 795v50m200-50v50m610-50v50m200-50v50" stroke="#302e32" stroke-width="12"/>
+<path fill="#34232c" opacity=".12" d="M0 0h1920v1080H0z"/>
+</svg>

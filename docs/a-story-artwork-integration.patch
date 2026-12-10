@@ -1,0 +1,432 @@
+diff --git a/backend/app/api/final_sessions.py b/backend/app/api/final_sessions.py
+index ffc4a20..8b70096 100644
+--- a/backend/app/api/final_sessions.py
++++ b/backend/app/api/final_sessions.py
+@@ -1,9 +1,11 @@
+ """Explicit opt-in additive API. Default legacy API operation set is unchanged."""
+-from fastapi import APIRouter
++from fastapi import APIRouter, HTTPException, Response
+ from app.api.sessions import Store,Token,Scenarios
+ from app.schemas.final_state import FinalGameState,ProfileUpdate,ProfileResult,FinalSnapshot
+ from app.database.store import SessionNotFound
+ from app.database.final_store import update_profile
++from app.services.final_scene import final_scene
++from app.services.story_artwork import ArtworkUnavailable, configured_artwork, scene_slots
+ 
+ router=APIRouter(prefix='/sessions',tags=['final story'])
+ 
+@@ -14,6 +16,30 @@ def get_final(session_id:str,store:Store,token:Token,scenarios:Scenarios):
+     from app.services.final_scene import final_snapshot
+     return final_snapshot(state,bundle)
+ 
++
++@router.get('/{session_id}/final/artwork/{context_id}')
++def get_artwork(session_id: str, context_id: str, store: Store, token: Token, scenarios: Scenarios,
++                response: Response, slot: str | None = None):
++    state = store.get_state(session_id, token)
++    if not isinstance(state, FinalGameState):
++        raise SessionNotFound(session_id)
++    scene = final_scene(state, scenarios.for_state(state))
++    if context_id != scene["context_id"]:
++        raise HTTPException(409, detail={"code": "STALE_ARTWORK", "message": "장면이 변경되었습니다."})
++    headers = {"Cache-Control": "private, no-store"}
++    response.headers.update(headers)
++    try:
++        artwork = configured_artwork()
++        items = artwork.items() if artwork is not None and not scene["remote"] else {}
++        slots = scene_slots(scene, items)
++        if slot is None:
++            return {"slots": slots}
++        if slot not in slots:
++            raise HTTPException(404, detail={"code": "ARTWORK_NOT_FOUND", "message": "장면 이미지가 없습니다."})
++        return Response(artwork.image(items[slots[slot]]), media_type="image/png", headers=headers)
++    except ArtworkUnavailable:
++        raise HTTPException(503, detail={"code": "ARTWORK_UNAVAILABLE", "message": "장면 이미지를 불러오지 못했습니다."}) from None
++
+ @router.post('/{session_id}/profile',response_model=ProfileResult)
+ def set_profile(session_id:str,body:ProfileUpdate,store:Store,token:Token,scenarios:Scenarios):
+     state=store.get_state(session_id,token);scenarios.for_state(state)
+diff --git a/frontend/src/finalStory.css b/frontend/src/finalStory.css
+index a2849a1..70ba3fa 100644
+--- a/frontend/src/finalStory.css
++++ b/frontend/src/finalStory.css
+@@ -3,3 +3,8 @@
+ .final-game .backend-location h1{color:#f0ebe6}.final-game .backend-location p{color:#d6cfc8}.final-game .speaker{min-width:88px;white-space:nowrap}.final-game .message{align-items:baseline}
+ 
+ .final-game .backend-stage>.final-profile{position:fixed;z-index:100;top:50%;left:50%;transform:translate(-50%,-50%);width:min(540px,calc(100vw - 48px));max-height:calc(100dvh - 40px);overflow:auto;box-shadow:0 0 0 100vmax #0009;margin:0}
++.final-artwork-backdrop,.final-artwork-character{position:absolute;pointer-events:none}
++.final-artwork-backdrop{inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
++.final-artwork-character{bottom:0;left:50%;transform:translateX(-50%);height:92%;max-width:100%;object-fit:contain;z-index:-1}
++.final-artwork-next{position:absolute;right:16px;top:64px;z-index:4}
++.final-game .backend-stage:has(.final-artwork-backdrop) .backend-location{background:#16131ac9;color:#fff;padding:12px;border-radius:6px}
+diff --git a/frontend/src/pages/FinalGamePage.tsx b/frontend/src/pages/FinalGamePage.tsx
+index 8194ecb..7aad8bb 100644
+--- a/frontend/src/pages/FinalGamePage.tsx
++++ b/frontend/src/pages/FinalGamePage.tsx
+@@ -3,6 +3,7 @@ import {FinalBackendApi,type FinalView} from '../services/game/finalBackend';
+ import {playerProfileSchema,type PlayerProfile} from '../types/finalGame';
+ import {GameApiError} from '../services/game/api';
+ import type {BackendMessage} from '../types/backendGame';
++import {FinalStoryArtwork} from '../components/scene/FinalStoryArtwork';
+ import '../finalStory.css';
+ const blank:PlayerProfile={name:'',age:23,year:4,semester:2,gender:'undisclosed',major:null,career_goal:null,introduction:null};
+ 
+@@ -59,7 +60,10 @@ export function FinalGamePage({api:newApi}:{api?:FinalBackendApi}) {
+  </div>);
+  return <div className="app-shell final-game"><header className="app-header"><button className="wordmark" onClick={()=>{setView(null);setEditing(false);setLog(false);}}>DUOLINK</button><div className="header-right">우리의 마지막 학기 {view&&<><button className="text-button" disabled={busy} onClick={()=>setEditing(true)}>플레이어 설정</button><button className="text-button" disabled={busy} onClick={()=>{setView(null);setEditing(false);setLog(false);}}>새 게임</button></>}</div></header>
+  {!view?<main className="welcome"><section className="welcome-copy"><p className="eyebrow">YOUR WORDS. OUR LAST SEMESTER.</p><h1>우리의<br/><em>마지막 학기</em></h1><p>대학교 마지막 학기, 처음 만나는 두 사람의 이야기.<br/>정해진 선택지 없이 당신의 말로 이어집니다.</p><button className="secondary-button" disabled={busy} onClick={()=>void run(resume)}>이 탭의 이야기 이어하기</button><ProfileForm value={blank} busy={busy} onSave={p=>void run(async()=>{accept(await api.createFinal(p));})}/><a href="?scenario=director_demo">기존 데모 열기</a></section><section className="backend-cover" aria-label="임시 장면"><p>한 마디에서 시작되는 이야기</p><small>승인 이미지 연결 전의 임시 장면입니다.</small></section></main>
+- :<main className="game-layout"><section className="scene-stage backend-stage" aria-label="현재 장면"><div className="backend-location"><p className="eyebrow">CHAPTER {view.final.chapter} · {view.final.chapter_title}</p><h1>{view.final.location_name}</h1><p>{view.final.scene_mapping.remote?'각자의 공간에서 연락 중':'승인 자산 연결 전 · 중립적인 임시 장면'}</p>{!ending&&<p>{view.final.situation}</p>}</div><div className="scene-tools"><button className="secondary-button" onClick={()=>setLog(!log)}>{log?'기록 닫기':'LOG · 대화 기록'}</button></div>
++ :<main className="game-layout"><section className="scene-stage backend-stage" aria-label="현재 장면">
++ {!view.final.scene_mapping.remote&&<FinalStoryArtwork key={view.final.scene_mapping.context_id} api={api}
++  session={view.state.session_id} context={view.final.scene_mapping.context_id}/>}
++ <div className="backend-location"><p className="eyebrow">CHAPTER {view.final.chapter} · {view.final.chapter_title}</p><h1>{view.final.location_name}</h1>{view.final.scene_mapping.remote&&<p>각자의 공간에서 연락 중</p>}{!ending&&<p>{view.final.situation}</p>}</div><div className="scene-tools"><button className="secondary-button" onClick={()=>setLog(!log)}>{log?'기록 닫기':'LOG · 대화 기록'}</button></div>
+  <section className="conversation" aria-label="자유 대화"><div className="dialogue-heading"><span>{view.final.character_name}</span><span role="status">{busy?'서윤이 생각하고 있어요…':ending?'이야기가 끝났습니다.':'당신의 이야기를 들려주세요.'}</span></div>
+  {ending&&<div className="backend-ending" role="status"><strong>{({NORMAL:'노말 엔딩',BAD:'배드 엔딩',HAPPY:'해피 엔딩'})[ending]}</strong><p>마지막 대사와 기록은 계속 확인할 수 있습니다.</p></div>}
+  <div className="dialogue-card" aria-live="polite">{(log||messages.length===0)&&<article className="message message-character"><span className="speaker">{view.final.character_name} · 첫 만남</span><p>{view.final.opening_reply}</p></article>}{(log?messages:messages.slice(-2)).map(m=><article className={'message message-'+m.speaker.toLowerCase()} key={m.message_id}><span className="speaker">{m.speaker==='PLAYER'?'나':view.final.character_name}</span><p>{m.content}</p></article>)}</div>
+diff --git a/frontend/src/services/game/backend.ts b/frontend/src/services/game/backend.ts
+index 0622542..2be33ab 100644
+--- a/frontend/src/services/game/backend.ts
++++ b/frontend/src/services/game/backend.ts
+@@ -13,7 +13,7 @@ export class BackendGameApi implements GameApi {
+   private creating = false;
+   protected readonly archive: BackendSessionStorage;
+   // Two bounded 180s model calls (including one repair) + transport margin.
+-  constructor(private readonly fetcher: typeof fetch = fetch, storage = tabStorage(), private readonly turnTimeout = 370_000) {
++  constructor(protected readonly fetcher: typeof fetch = fetch, storage = tabStorage(), private readonly turnTimeout = 370_000) {
+     this.archive = new BackendSessionStorage(storage);
+     if (!Number.isFinite(turnTimeout) || turnTimeout <= 0 || turnTimeout > 370_000) throw new Error('Invalid turn timeout');
+   }
+diff --git a/frontend/src/services/game/finalBackend.ts b/frontend/src/services/game/finalBackend.ts
+index 9fb7343..28b7a2c 100644
+--- a/frontend/src/services/game/finalBackend.ts
++++ b/frontend/src/services/game/finalBackend.ts
+@@ -7,8 +7,30 @@ const profileRequestSchema = z.strictObject({
+  expected_state_version: z.number().int().nonnegative(),
+  profile: playerProfileSchema,
+ });
++const artworkSlots = ['background', 'character', 'cg', 'epilogue'] as const;
++export type ArtworkSlot = typeof artworkSlots[number];
++const artworkSchema = z.strictObject({ slots: z.partialRecord(z.enum(artworkSlots), z.string()) });
+ 
+ export class FinalBackendApi extends BackendGameApi {
++ async artwork(id: string, context: string, signal: AbortSignal) {
++  const path = `/sessions/${encodeURIComponent(id)}/final/artwork/${encodeURIComponent(context)}`;
++  const {slots} = this.parse(artworkSchema, await this.request(path, 'GET', undefined, id));
++  if (signal.aborted) return [];
++  return Promise.all(Object.keys(slots).map(async key => {
++   const slot = z.enum(artworkSlots).parse(key);
++   try {
++    const response = await this.fetcher.call(globalThis, `/api${path}?slot=${slot}`, {
++     headers: {Authorization: 'Bearer ' + this.archive.read(id).session_token},
++     redirect: 'error', credentials: 'omit', signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
++    });
++    if (response.ok && response.headers.get('Content-Type') === 'image/png') {
++     return [slot, await response.blob()] as const;
++    }
++   } catch { /* The conversation remains available without artwork. */ }
++   return null;
++  }));
++ }
++
+  async createFinal(profile:PlayerProfile) {
+   const created=await this.createSession('duolink_final',crypto.randomUUID(),playerProfileSchema.parse(profile));
+   this.selectSession(created.session_id);return this.finalView(created.session_id);
+diff --git a/tools/serve_final_story.py b/tools/serve_final_story.py
+index 5b4be2d..e6b36d0 100644
+--- a/tools/serve_final_story.py
++++ b/tools/serve_final_story.py
+@@ -1,7 +1,9 @@
+ """Explicit local final-story server. All mutable paths belong to one runtime."""
+ from pathlib import Path
+ import argparse,os,sys
+-p=argparse.ArgumentParser();p.add_argument('--runtime',type=Path,required=True);p.add_argument('--port',type=int,default=8000);a=p.parse_args()
++p=argparse.ArgumentParser();p.add_argument('--runtime',type=Path,required=True);p.add_argument('--port',type=int,default=8000)
++p.add_argument('--story-artwork',action='store_true',help='Enable shared Firestore artwork with explicit server environment')
++a=p.parse_args()
+ root=a.runtime.expanduser().resolve();source=Path(__file__).resolve().parents[1]
+ if root==source or source.is_relative_to(root) or root.is_relative_to(source):p.error('runtime must be separate from product source')
+ root.mkdir(parents=True,exist_ok=True)
+@@ -9,6 +11,11 @@ sys.path.insert(0,str(source/'backend'))
+ from app.validation_runtime import runtime_environment,sqlite_audit_guard
+ settings=runtime_environment(root);temp=root/'temp';temp.mkdir(exist_ok=True)
+ settings.update(DUOLINK_FINAL_API='1',DUOLINK_STORY_MODE='director',DUOLINK_OLLAMA_MODEL='qwen3.5:9b',DUOLINK_OLLAMA_CONTEXT='4096',DUOLINK_OLLAMA_TIMEOUT='60',TEMP=str(temp),TMP=str(temp))
++if a.story_artwork:
++    names=('DUOLINK_STORY_ARTWORK_KEY','DUOLINK_STORY_ARTWORK_PROJECT')
++    if not all(os.getenv(name) for name in names):
++        p.error('Set both DUOLINK_STORY_ARTWORK_KEY and DUOLINK_STORY_ARTWORK_PROJECT')
++    settings.update({name:os.environ[name] for name in names})
+ os.environ.clear();os.environ.update(settings);sys.dont_write_bytecode=True;sys.addaudithook(sqlite_audit_guard(root))
+ # Constructing a provider does not load/infer a GPU model. Actual game turns do.
+ from serve_api import build_server
+diff --git a/backend/app/services/story_artwork.py b/backend/app/services/story_artwork.py
+new file mode 100644
+index 0000000..916add5
+--- /dev/null
++++ b/backend/app/services/story_artwork.py
+@@ -0,0 +1,113 @@
++"""Versioned Firestore catalog for shared, authored final-story artwork."""
++
++from functools import lru_cache
++from hashlib import sha256
++import os
++from threading import Lock
++from time import monotonic
++
++COLLECTION = "duolink_story_artwork"
++CATALOG = "final_v1"
++CHUNK_SIZE = 512 * 1024
++MAX_IMAGE_SIZE = 32 * 1024 * 1024
++PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
++
++
++class ArtworkUnavailable(Exception):
++    pass
++
++
++def scene_slots(scene, items):
++    """Resolve only the current server-confirmed scene, including its fallback."""
++    if scene["remote"]:
++        return {}
++    location = scene["location_id"]
++    cg = scene["cg_id"]
++    if cg and cg in items:
++        locations = items[cg].get("locations", ())
++        if location in locations:
++            slots = {"cg": cg}
++            if cg == "cg_happy_ending" and scene["ending_id"] == "HAPPY":
++                epilogue = "cg_happy_wedding_photo"
++                if epilogue in items:
++                    slots["epilogue"] = epilogue
++            return slots
++    slots = {"background": location} if location in items else {}
++    if scene["character_id"] == "character_01" and scene["appearance_id"] == "seoyoon_base_v1":
++        for emotion in (scene["emotion"], "neutral"):
++            key = f"{scene['outfit_id']}/{emotion}"
++            if key in items:
++                slots["character"] = key
++                break
++    return slots
++
++
++class StoryArtwork:
++    def __init__(self, db):
++        self.db = db
++        self.root = db.collection(COLLECTION)
++        self._items = {}
++        self._expires = 0.0
++        self._lock = Lock()
++
++    def items(self):
++        with self._lock:
++            now = monotonic()
++            if now >= self._expires:
++                try:
++                    catalog = self.root.document(CATALOG).get(timeout=5).to_dict() or {}
++                    self._items = catalog.get("items", {}) if catalog.get("schema") == 1 else {}
++                except Exception as exc:
++                    self._expires = now + 10
++                    if not self._items:
++                        raise ArtworkUnavailable from exc
++                else:
++                    self._expires = now + 60
++            return self._items
++
++    def image(self, item):
++        size = item["size"]
++        if not isinstance(size, int) or not 0 < size <= MAX_IMAGE_SIZE:
++            raise ArtworkUnavailable
++        return self._image(item["sha256"], size)
++
++    @lru_cache(maxsize=20)
++    def _image(self, digest, size):
++        if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
++            raise ArtworkUnavailable
++        chunks = self.root.document(CATALOG).collection("blobs").document(digest).collection("chunks")
++        count = (size + CHUNK_SIZE - 1) // CHUNK_SIZE
++        refs = [chunks.document(f"{i:03d}") for i in range(count)]
++        try:
++            parts = {snap.id: snap.to_dict()["data"] for snap in self.db.get_all(refs, timeout=7) if snap.exists}
++            content = b"".join(parts[ref.id] for ref in refs)
++        except Exception as exc:
++            raise ArtworkUnavailable from exc
++        if len(content) != size or not content.startswith(PNG_MAGIC) or sha256(content).hexdigest() != digest:
++            raise ArtworkUnavailable
++        return content
++
++
++@lru_cache(maxsize=1)
++def configured_artwork():
++    key = os.getenv("DUOLINK_STORY_ARTWORK_KEY")
++    project = os.getenv("DUOLINK_STORY_ARTWORK_PROJECT")
++    if not key or not project:
++        return None
++    return StoryArtwork(firestore_client(key, project))
++
++
++def firestore_client(key, project):
++    import firebase_admin
++    from firebase_admin import credentials, firestore
++
++    credential = credentials.Certificate(key)
++    if credential.project_id != project:
++        raise ArtworkUnavailable("Artwork credential project mismatch")
++    try:
++        app = firebase_admin.get_app("duolink-story-artwork")
++    except ValueError:
++        app = firebase_admin.initialize_app(credential, {"projectId": project}, name="duolink-story-artwork")
++    if app.project_id != project:
++        raise ArtworkUnavailable("Artwork app project mismatch")
++    return firestore.client(app)
+diff --git a/frontend/src/components/scene/FinalStoryArtwork.tsx b/frontend/src/components/scene/FinalStoryArtwork.tsx
+new file mode 100644
+index 0000000..ee7912a
+--- /dev/null
++++ b/frontend/src/components/scene/FinalStoryArtwork.tsx
+@@ -0,0 +1,48 @@
++import {useEffect, useState} from 'react';
++import type {ArtworkSlot, FinalBackendApi} from '../../services/game/finalBackend';
++
++type Images = Partial<Record<ArtworkSlot, string>>;
++
++export function FinalStoryArtwork({api, session, context}: {
++  api: FinalBackendApi;
++  session: string;
++  context: string;
++}) {
++  const [images, setImages] = useState<Images>({});
++  const [epilogue, setEpilogue] = useState(false);
++
++  useEffect(() => {
++    const controller = new AbortController();
++    const urls: Images = {};
++    async function load() {
++      try {
++        const files = await api.artwork(session, context, controller.signal);
++        if (controller.signal.aborted) return;
++        for (const file of files) {
++          if (file) urls[file[0]] = URL.createObjectURL(file[1]);
++        }
++        setImages(urls);
++      } catch { /* Keep the neutral backdrop if the artwork service is unavailable. */ }
++    }
++    void load();
++    return () => {
++      controller.abort();
++      for (const url of Object.values(urls)) URL.revokeObjectURL(url);
++    };
++  }, [api, session, context]);
++
++  if (images.cg) {
++    return <>
++      <img className="final-artwork-backdrop" src={epilogue ? images.epilogue : images.cg}
++        alt={epilogue ? '결혼식 단체사진' : '이야기의 주요 장면'} />
++      {images.epilogue && <button type="button" className="secondary-button final-artwork-next"
++        onClick={() => setEpilogue(!epilogue)}>
++        {epilogue ? '프러포즈 장면 보기' : '결혼식 사진 보기'}
++      </button>}
++    </>;
++  }
++  return <>
++    {images.background && <img className="final-artwork-backdrop" src={images.background} alt="" />}
++    {images.character && <img className="final-artwork-character" src={images.character} alt="한서윤" />}
++  </>;
++}
+diff --git a/tools/publish_story_artwork.py b/tools/publish_story_artwork.py
+new file mode 100644
+index 0000000..16145a0
+--- /dev/null
++++ b/tools/publish_story_artwork.py
+@@ -0,0 +1,93 @@
++"""Publish the selected final-story PNGs to a server-side Firestore catalog."""
++
++import argparse
++from hashlib import sha256
++import json
++import os
++from pathlib import Path
++import sys
++
++from PIL import Image
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
++from app.services.story_artwork import (
++    CATALOG, CHUNK_SIZE, COLLECTION, MAX_IMAGE_SIZE, StoryArtwork, firestore_client,
++)
++
++
++def prepare(manifest):
++    data = json.loads(manifest.read_text(encoding="utf-8-sig"))
++    assets = data["assets"]
++    if len(assets) != 30 or len({asset["key"] for asset in assets}) != 30:
++        raise ValueError("Expected 30 distinct selected artwork items")
++    images = {}
++    items = {}
++    for asset in assets:
++        path = (manifest.parent / asset["file"]).resolve()
++        if asset["artwork_status"] != "SELECTED" or not path.is_relative_to(manifest.parent.parent):
++            raise ValueError("Artwork path or selection is invalid")
++        if not 0 < path.stat().st_size <= MAX_IMAGE_SIZE:
++            raise ValueError("Artwork size exceeds limit")
++        with Image.open(path) as image:
++            if image.format != "PNG" or image.width * image.height > 8_294_400:
++                raise ValueError("Invalid artwork format or dimensions")
++            if asset["purpose"] == "CHARACTER" and (
++                "A" not in image.getbands() or image.getchannel("A").getextrema()[0] == 255
++            ):
++                raise ValueError("Character asset requires transparency")
++        content = path.read_bytes()
++        digest = sha256(content).hexdigest()
++        if digest != asset["sha256"]:
++            raise ValueError("Artwork hash mismatch")
++        images[digest] = content
++        rules = asset["integration_mapping"]
++        items[asset["key"]] = {
++            "sha256": digest,
++            "size": len(content),
++            "locations": rules.get("artwork_location_ids", rules.get("server_location_ids", [])),
++        }
++    revision = sha256(json.dumps(items, sort_keys=True).encode()).hexdigest()
++    return {"schema": 1, "revision": revision, "items": items}, images
++
++
++def publish(db, catalog, images):
++    ref = db.collection(COLLECTION).document(CATALOG)
++    current = ref.get(timeout=10).to_dict() or {}
++    if current.get("revision") != catalog["revision"]:
++        known = {row["sha256"] for row in current.get("items", {}).values()}
++        for digest, content in images.items():
++            if digest in known:
++                continue
++            chunks = ref.collection("blobs").document(digest).collection("chunks")
++            batch = db.batch()
++            for index, offset in enumerate(range(0, len(content), CHUNK_SIZE)):
++                batch.set(chunks.document(f"{index:03d}"), {"data": content[offset:offset + CHUNK_SIZE]})
++                if (index + 1) % 8 == 0:
++                    batch.commit(timeout=30)
++                    batch = db.batch()
++            if ((len(content) + CHUNK_SIZE - 1) // CHUNK_SIZE) % 8:
++                batch.commit(timeout=30)
++        ref.set(catalog, timeout=15)
++    reader = StoryArtwork(db)
++    actual = reader.items()
++    if actual != catalog["items"]:
++        raise ValueError("Cloud catalog differs from local catalog")
++    for item in actual.values():
++        reader.image(item)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--manifest", required=True, type=Path)
++    parser.add_argument("--apply", action="store_true")
++    args = parser.parse_args()
++    catalog, images = prepare(args.manifest.resolve())
++    if args.apply:
++        db = firestore_client(os.environ["DUOLINK_STORY_ARTWORK_KEY"], os.environ["DUOLINK_STORY_ARTWORK_PROJECT"])
++        publish(db, catalog, images)
++    print(json.dumps({"items": len(catalog["items"]), "bytes": sum(map(len, images.values())),
++                      "revision": catalog["revision"], "cloud_verified": args.apply}))
++
++
++if __name__ == "__main__":
++    main()

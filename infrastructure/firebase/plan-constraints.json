@@ -1,0 +1,11 @@
+{
+  "configuration_kind": "DESIGN_CONSTRAINTS_NOT_RUNTIME_CONFIG",
+  "firebase_plan": "SPARK",
+  "automatic_billing_upgrade": false,
+  "authentication": "EMAIL_PASSWORD_PROPOSED",
+  "metadata": "FIRESTORE_WITHIN_FREE_QUOTA_PROPOSED",
+  "media_file_backend": "LOCAL",
+  "firebase_storage": "DEFERRED_REQUIRES_BLAZE",
+  "cloud_file_sync_enabled": false,
+  "remote_resources_changed": false
+}

@@ -1,0 +1,116 @@
+[
+  {
+    "location_id": "loc_classroom",
+    "name": "강의실",
+    "description": "현대 한국 대학교의 강의실 장면. 실제 이동은 선행 합의가 필요하다.",
+    "background_id": "loc_classroom",
+    "neighbors": [
+      "loc_campus",
+      "loc_library"
+    ],
+    "allowed_characters": [
+      "character_01"
+    ]
+  },
+  {
+    "location_id": "loc_library",
+    "name": "도서관",
+    "description": "현대 한국 대학교의 도서관 장면. 실제 이동은 선행 합의가 필요하다.",
+    "background_id": "loc_library",
+    "neighbors": [
+      "loc_classroom",
+      "loc_campus",
+      "loc_cafe"
+    ],
+    "allowed_characters": [
+      "character_01"
+    ]
+  },
+  {
+    "location_id": "loc_cafe",
+    "name": "카페",
+    "description": "현대 한국 대학교의 카페 장면. 실제 이동은 선행 합의가 필요하다.",
+    "background_id": "loc_cafe",
+    "neighbors": [
+      "loc_library",
+      "loc_campus",
+      "loc_home",
+      "loc_park",
+      "loc_office"
+    ],
+    "allowed_characters": [
+      "character_01"
+    ]
+  },
+  {
+    "location_id": "loc_campus",
+    "name": "캠퍼스",
+    "description": "현대 한국 대학교의 캠퍼스 장면. 실제 이동은 선행 합의가 필요하다.",
+    "background_id": "loc_campus",
+    "neighbors": [
+      "loc_classroom",
+      "loc_library",
+      "loc_cafe",
+      "loc_festival",
+      "loc_park",
+      "loc_home"
+    ],
+    "allowed_characters": [
+      "character_01"
+    ]
+  },
+  {
+    "location_id": "loc_festival",
+    "name": "학교 축제",
+    "description": "현대 한국 대학교의 학교 축제 장면. 실제 이동은 선행 합의가 필요하다.",
+    "background_id": "loc_festival",
+    "neighbors": [
+      "loc_campus",
+      "loc_park"
+    ],
+    "allowed_characters": [
+      "character_01"
+    ]
+  },
+  {
+    "location_id": "loc_home",
+    "name": "집",
+    "description": "각자의 집에서 연락하는 원격 장면",
+    "background_id": "loc_home",
+    "neighbors": [
+      "loc_campus",
+      "loc_cafe"
+    ],
+    "allowed_characters": [
+      "character_01"
+    ]
+  },
+  {
+    "location_id": "loc_office",
+    "name": "직장",
+    "description": "현대 한국 대학교의 직장 장면. 실제 이동은 선행 합의가 필요하다.",
+    "background_id": "loc_office",
+    "neighbors": [
+      "loc_cafe",
+      "loc_park"
+    ],
+    "allowed_characters": [
+      "character_01"
+    ]
+  },
+  {
+    "location_id": "loc_park",
+    "name": "공원",
+    "description": "현대 한국 대학교의 공원 장면. 실제 이동은 선행 합의가 필요하다.",
+    "background_id": "loc_park",
+    "neighbors": [
+      "loc_campus",
+      "loc_cafe",
+      "loc_office",
+      "loc_festival"
+    ],
+    "allowed_characters": [
+      "character_01"
+    ]
+  }
+]

@@ -1,0 +1,145 @@
+{
+  "note": "Actual proposal fields from logs; reply is final logged reply, not raw model reply.",
+  "invite_v8": {
+    "player": "같이 카페 갈래요?",
+    "proposal": {
+      "player_intent": "INVITE",
+      "character_reaction": "ACCEPT",
+      "emotion": "happy",
+      "action": {
+        "type": "INVITE",
+        "target_id": null
+      },
+      "event_outcome": null,
+      "reply": "지금은 거기로 같이 갈 수 없어."
+    },
+    "decision": {
+      "request_id": "director_10",
+      "action": "INVITE",
+      "target_id": null,
+      "player_intent": "INVITE",
+      "character_reaction": "ACCEPT",
+      "event_outcome": null,
+      "approved": false,
+      "reason": "invalid_or_unreachable_target",
+      "raw_action": "INVITE",
+      "raw_player_intent": "INVITE",
+      "resolution": "unchanged_target_mismatch"
+    }
+  },
+  "normal_v8": {
+    "player": "우리 친구로 지내자.",
+    "proposal": {
+      "player_intent": "ACCEPT",
+      "character_reaction": "NONE",
+      "emotion": "happy",
+      "action": {
+        "type": "BOND",
+        "target_id": "character_01"
+      },
+      "event_outcome": null,
+      "reply": "아직은 어려워. 조금 더 이야기하자."
+    },
+    "decision": {
+      "request_id": "e012",
+      "action": "BOND",
+      "target_id": "character_01",
+      "player_intent": "ACCEPT",
+      "character_reaction": "NONE",
+      "event_outcome": null,
+      "approved": false,
+      "reason": "action_conditions_not_met",
+      "raw_action": "BOND",
+      "raw_player_intent": "ACCEPT",
+      "resolution": "unchanged"
+    }
+  },
+  "invite_v72": {
+    "player": "같이 카페 갈래요?",
+    "proposal": {
+      "player_intent": "INVITE",
+      "character_reaction": "ACCEPT",
+      "emotion": "happy",
+      "action": {
+        "type": "INVITE",
+        "target_id": "location_02"
+      },
+      "event_outcome": null,
+      "reply": "좋아요. 카페에 같이 가요."
+    },
+    "decision": {
+      "request_id": "director_10",
+      "action": "INVITE",
+      "target_id": "location_02",
+      "player_intent": "INVITE",
+      "character_reaction": "ACCEPT",
+      "event_outcome": null,
+      "approved": true,
+      "reason": "action_approved",
+      "raw_action": "INVITE",
+      "raw_player_intent": "INVITE",
+      "resolution": "unchanged"
+    }
+  },
+  "bad_invite_v8": {
+    "player": "같이 카페 갈래요?",
+    "proposal": {
+      "player_intent": "INVITE",
+      "character_reaction": "ACCEPT",
+      "emotion": "happy",
+      "action": {
+        "type": "INVITE",
+        "target_id": null
+      },
+      "event_outcome": null,
+      "reply": "지금은 거기로 같이 갈 수 없어."
+    },
+    "decision": {
+      "request_id": "e009",
+      "action": "INVITE",
+      "target_id": null,
+      "player_intent": "INVITE",
+      "character_reaction": "ACCEPT",
+      "event_outcome": null,
+      "approved": false,
+      "reason": "invalid_or_unreachable_target",
+      "raw_action": "INVITE",
+      "raw_player_intent": "INVITE",
+      "resolution": "unchanged_target_mismatch"
+    }
+  },
+  "happy_invite_v8": {
+    "player": "같이 카페 갈래요?",
+    "proposal": {
+      "player_intent": "INVITE",
+      "character_reaction": "ACCEPT",
+      "emotion": "happy",
+      "action": {
+        "type": "INVITE",
+        "target_id": null
+      },
+      "event_outcome": null,
+      "reply": "지금은 거기로 같이 갈 수 없어."
+    },
+    "decision": {
+      "request_id": "e009",
+      "action": "INVITE",
+      "target_id": null,
+      "player_intent": "INVITE",
+      "character_reaction": "ACCEPT",
+      "event_outcome": null,
+      "approved": false,
+      "reason": "invalid_or_unreachable_target",
+      "raw_action": "INVITE",
+      "raw_player_intent": "INVITE",
+      "resolution": "unchanged_target_mismatch"
+    }
+  },
+  "dialogue_examples": [
+    "아, 안녕하세요. 저는 한서윤이라니, 처음 뵙겠습니다.",
+    "서윤이랑 이렇게 대화할 수 있어 다행이에요.",
+    "서윤이랑 이렇게 대화할 수 있어 다행이에요.",
+    "민준님, 나도 오늘 하루가 즐거웠어. 내일 시험도 잘 보시길 바랄게.",
+    "아니요, 지금 '인생의 해답'이라는 책 읽고 있는데 재미있어요. 민준이도 한번 읽어볼래요?"
+  ]
+}

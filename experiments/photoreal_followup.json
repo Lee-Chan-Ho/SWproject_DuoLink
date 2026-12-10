@@ -1,0 +1,46 @@
+{
+  "experiment": "duolink-photoreal-framing-birefnet-v1",
+  "status": "PERSONAL_A_PRIORITY_TEAM_DECISION_PENDING",
+  "model": {
+    "family": "Z-Image-Turbo",
+    "unet": "z_image_turbo_bf16.safetensors",
+    "clip": "qwen_3_4b.safetensors",
+    "vae": "ae.safetensors",
+    "background_removal": "birefnet.safetensors"
+  },
+  "cases": [
+    {
+      "id": "portrait_768x1152",
+      "style_candidate": "photoreal",
+      "subject": "character",
+      "resolution_profile": "portrait framing follow-up",
+      "width": 768,
+      "height": 1152,
+      "seed": 20261125,
+      "prompt": "Photorealistic full-length studio photograph of a fictional adult Korean woman aged 24, realistic mature adult proportions, shoulder-length dark brown hair, brown eyes, ivory cardigan over navy blouse, dark straight trousers, plain black flat shoes. The entire standing person from the top of her head to the soles of both shoes is visible with generous empty space above her head and below her feet. Wide full-body framing, camera positioned far enough away to show her whole body, both arms resting naturally beside her body, both hands visible, calm friendly expression, facing camera. Plain uniform light gray seamless studio backdrop, soft diffuse daylight, realistic skin and fabric detail, no objects, no text, no watermark.",
+      "remove_background": true
+    },
+    {
+      "id": "portrait_832x1216",
+      "style_candidate": "photoreal",
+      "subject": "character",
+      "resolution_profile": "portrait framing follow-up",
+      "width": 832,
+      "height": 1216,
+      "seed": 20261125,
+      "prompt": "Photorealistic full-length studio photograph of a fictional adult Korean woman aged 24, realistic mature adult proportions, shoulder-length dark brown hair, brown eyes, ivory cardigan over navy blouse, dark straight trousers, plain black flat shoes. The entire standing person from the top of her head to the soles of both shoes is visible with generous empty space above her head and below her feet. Wide full-body framing, camera positioned far enough away to show her whole body, both arms resting naturally beside her body, both hands visible, calm friendly expression, facing camera. Plain uniform light gray seamless studio backdrop, soft diffuse daylight, realistic skin and fabric detail, no objects, no text, no watermark.",
+      "remove_background": true
+    },
+    {
+      "id": "portrait_832x1216_seed2",
+      "style_candidate": "photoreal",
+      "subject": "character",
+      "resolution_profile": "portrait framing follow-up",
+      "width": 832,
+      "height": 1216,
+      "seed": 20261126,
+      "prompt": "Photorealistic full-length studio photograph of a fictional adult Korean woman aged 24, realistic mature adult proportions, shoulder-length dark brown hair, brown eyes, ivory cardigan over navy blouse, dark straight trousers, plain black flat shoes. The entire standing person from the top of her head to the soles of both shoes is visible with generous empty space above her head and below her feet. Wide full-body framing, camera positioned far enough away to show her whole body, both arms resting naturally beside her body, both hands visible, calm friendly expression, facing camera. Plain uniform light gray seamless studio backdrop, soft diffuse daylight, realistic skin and fabric detail, no objects, no text, no watermark.",
+      "remove_background": true
+    }
+  ]
+}

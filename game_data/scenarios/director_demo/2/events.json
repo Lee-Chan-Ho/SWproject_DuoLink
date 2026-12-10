@@ -1,0 +1,163 @@
+[
+  {
+    "event_id": "event_01",
+    "title": "첫 만남",
+    "description": "도서관에서 서로 인사를 나눈다.",
+    "allowed_locations": [
+      "location_01"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [],
+    "trigger_conditions": {},
+    "completion_conditions": {
+      "relationships": [
+        {
+          "character_id": "character_01",
+          "statuses": [
+            "ACQUAINTED",
+            "FRIENDS"
+          ]
+        }
+      ]
+    },
+    "outcomes": [
+      {
+        "outcome_id": "met",
+        "description": "서로 인사를 나눔",
+        "auto_complete_on": [
+          "BOND"
+        ]
+      }
+    ],
+    "repeatable": false
+  },
+  {
+    "event_id": "event_02",
+    "title": "친분 형성",
+    "description": "캠퍼스에서 대화하며 서로 알아간다.",
+    "allowed_locations": [
+      "location_01",
+      "location_03"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_01"
+    ],
+    "trigger_conditions": {},
+    "completion_conditions": {},
+    "outcomes": [
+      {
+        "outcome_id": "closer",
+        "description": "친분 발전",
+        "conditions": {
+          "relationships": [
+            {
+              "character_id": "character_01",
+              "min_affection": 60,
+              "min_trust": 60,
+              "statuses": [
+                "FRIENDS"
+              ]
+            }
+          ]
+        },
+        "auto_complete_on": [
+          "BOND"
+        ]
+      },
+      {
+        "outcome_id": "distant",
+        "description": "관계 정체",
+        "conditions": {
+          "relationships": [
+            {
+              "character_id": "character_01",
+              "max_affection": 59,
+              "statuses": [
+                "NEW",
+                "ACQUAINTED"
+              ]
+            }
+          ]
+        },
+        "auto_complete_on": [
+          "FINISH",
+          "HURT"
+        ]
+      }
+    ],
+    "repeatable": false
+  },
+  {
+    "event_id": "event_03",
+    "title": "데이트 약속",
+    "description": "카페에서 대화를 나눈다.",
+    "allowed_locations": [
+      "location_02"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_02"
+    ],
+    "trigger_conditions": {
+      "event_outcomes": [
+        {
+          "event_id": "event_02",
+          "outcome_id": "closer"
+        }
+      ]
+    },
+    "completion_conditions": {},
+    "outcomes": [
+      {
+        "outcome_id": "date_done",
+        "description": "약속을 마침",
+        "auto_complete_on": [
+          "BOND"
+        ]
+      }
+    ],
+    "repeatable": false
+  },
+  {
+    "event_id": "event_04",
+    "title": "관계 결정",
+    "description": "플레이어와 캐릭터가 관계를 결정한다.",
+    "allowed_locations": [
+      "location_03",
+      "location_02"
+    ],
+    "character_id": "character_01",
+    "prerequisites": [
+      "event_02"
+    ],
+    "trigger_conditions": {},
+    "completion_conditions": {},
+    "outcomes": [
+      {
+        "outcome_id": "resolved",
+        "description": "관계에 대한 결정 완료",
+        "conditions": {
+          "relationships": [
+            {
+              "character_id": "character_01",
+              "statuses": [
+                "NEW",
+                "ACQUAINTED",
+                "FRIENDS",
+                "BROKEN_UP",
+                "ENGAGED"
+              ]
+            }
+          ]
+        },
+        "auto_complete_on": [
+          "FINISH",
+          "BREAKUP",
+          "PROPOSE"
+        ]
+      }
+    ],
+    "repeatable": false
+  }
+]
